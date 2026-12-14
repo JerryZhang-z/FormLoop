@@ -1,0 +1,50 @@
+.plan-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 20px; align-items: start; }
+.plan-panel, .plan-today { padding: 24px; margin-bottom: 20px; min-width: 0; }
+.plan-line, .plan-panel h2, .plan-today strong { display: flex; gap: 10px; align-items: center; }
+.plan-line { justify-content: space-between; flex-wrap: wrap; }
+.plan-today { padding: 16px 22px; }
+.plan-panel h2 { font-size: 17px; margin: 0; }
+.plan-today strong { font-size: 14px; }
+.plan-panel h2 .icon, .plan-today .icon, .plan-panel .text-button { color: var(--green-dark); }
+.plan-panel p, .plan-today p, #plan-preview { font-size: 13px; line-height: 1.6; color: var(--muted); }
+.plan-panel p { margin: 8px 0 18px; }
+.plan-today p { margin: 4px 0 0; overflow-wrap: anywhere; }
+.plan-dates { display: grid; grid-template-columns: repeat(7,minmax(0,1fr)); gap: 6px; margin: 8px 0 24px; }
+.plan-dates label { position: relative; cursor: pointer; }
+.plan-dates input { position: absolute; opacity: 0; width: 100%; height: 100%; cursor: pointer; margin: 0; }
+.plan-dates span { display: grid; gap: 5px; text-align: center; border: 1px solid var(--line); border-radius: 13px; padding: 11px 0; font-size: 11px; color: var(--muted); }
+.plan-dates input:checked + span { color: var(--bg); background: var(--green); border-color: transparent; }
+.plan-dates input:focus-visible + span { outline: 2px solid var(--green); outline-offset: 2px; }
+.plan-dates input:hover + span { border-color: var(--green); }
+.plan-data table { table-layout: fixed; }
+.plan-data table :is(th,td) { font-size: 12px; overflow-wrap: anywhere; }
+.plan-data th:last-child { width: 17%; }
+.plan-panel .notice { margin: 16px 0; }
+.plan-panel .field { min-width: 0; }
+#plan-setup .field-grid { margin-bottom: 17px; }
+#plan-preview h3 { font-size: 13px; margin: 15px 0 8px; }
+#plan-preview .report-consent { margin-top: 12px; }
+.plan-panel .notice, .plan-panel .field, .password-rule { color: var(--ink); }
+.plan-panel select { max-width: 100%; }
+.plan-session { display: grid; grid-template-columns: 55px 1fr auto; align-items: center; gap: 14px; padding: 16px 10px; border-bottom: 1px solid var(--line); font-size: 14px; }
+.plan-session.current { background: var(--green-soft); border-radius: 14px; }
+.plan-session p { margin: 3px 0 0; white-space: pre-wrap; }
+.plan-session div { overflow-wrap: anywhere; min-width: 0; }
+.plan-session time, .plan-session b { color: var(--green-dark); font-size: 12px; }
+#plan-edit fieldset { border: 1px solid var(--line); border-radius: 14px; margin: 12px 0; padding: 14px; min-width: 0; }
+#plan-edit legend { font-weight: 600; color: var(--green-dark); padding: 0 6px; }
+#plan-edit textarea { width: 100%; resize: vertical; }
+#plan-preview { color: var(--ink); }
+@media(max-width:1120px) {
+  .plan-grid { grid-template-columns: minmax(0,1fr); gap: 0; }
+}
+@media(max-width:640px) {
+  .plan-panel, .plan-today { padding: 16px; }
+  .plan-dates { gap: 3px; }
+  .plan-dates span { border-radius: 10px; font-size: 10px; }
+  .plan-data table :is(th,td) { font-size: 10px; }
+  .plan-session { gap: 7px; grid-template-columns: 42px minmax(0,1fr) auto; padding-inline: 5px; }
+  #plan-setup .field-grid { grid-template-columns: 1fr; }
+}
+.plan-sports { display: flex; flex-wrap: wrap; gap: 5px; margin: 10px 0; }
+.plan-sports span { background: var(--green-soft); color: var(--green-dark); font-size: 11px; border-radius: 9px; padding: 4px 8px; }

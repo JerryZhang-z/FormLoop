@@ -244,7 +244,7 @@ input[type=checkbox] { box-shadow: none; }
 .privacy-content h3 { color: #567b59; }
 .password-field { position: relative; }
 .password-field input { width: 100%; margin-top: 0; padding-right: 51px; }
-.password-toggle { position: absolute; right: 6px; top: 50%; transform: translateY(-50%); width: 37px; height: 35px; border: 1px solid transparent; background: transparent; border-radius: 10px; display: grid; place-items: center; color: #84a58b; }
+.password-toggle { position: absolute; right: 6px; top: 0; bottom: 0; margin-block: auto; width: 37px; height: 35px; border: 1px solid transparent; background: transparent; border-radius: 10px; display: grid; place-items: center; color: #84a58b; }
 .password-toggle .icon { width: 19px; height: 19px; }
 .password-toggle:hover { background: rgba(226, 243, 221, .75); border-color: rgba(255, 255, 255, .9); color: #4f855c; }
 .password-toggle[aria-pressed=true] { background: rgba(215, 238, 212, .68); color: #4d8259; }

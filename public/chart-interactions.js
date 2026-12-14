@@ -23,7 +23,10 @@ export function enableChartDetails(root) {
     const x = point.left + point.width / 2 - bounds.left;
     const left = Math.max(0, Math.min(bounds.width - label.offsetWidth, x - label.offsetWidth / 2));
     label.style.left = left + 'px';
-    label.style.top = (point.top - bounds.top - label.offsetHeight - 7) + 'px';
+    const below = point.top < label.offsetHeight + 12;
+    label.dataset.side = below ? 'below' : 'above';
+    label.style.setProperty('--arrow', Math.max(8, Math.min(label.offsetWidth - 8, x - left)) + 'px');
+    label.style.top = (below ? point.bottom - bounds.top + 9 : point.top - bounds.top - label.offsetHeight - 9) + 'px';
     dot.classList.add('inspecting');
     active = {dot, label};
   }

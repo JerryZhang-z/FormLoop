@@ -1,3 +1,4 @@
+import { planSnapshot } from '../public/plan.js';
 import { chatSnapshot, previewId } from '../public/ai-context.js';
 import { weekSnapshot } from '../public/week.js';
 import test from 'node:test';
@@ -394,5 +395,94 @@ test('休息标记按账户保存，可导出、取消，新增或移入训练�
   await request(server, '/api/account', 'DELETE', { password, confirm: '删除我的账户' }, cookie);
   const db = new DatabaseSync(resolve(dir, 'xunlian.db'));
   assert.equal(db.prepare('SELECT COUNT(*) n FROM rest_days').get().n, 0);
+  db.close();
+});
+
+test('AI 训练计划按账户保存草稿，逐次核对、确认与替换，失败不扣次', async t => {
+  const dir = await mkdtemp(resolve(tmpdir(), 'xunlian-plans-'));
+  const calls = [];
+  let content = 'invalid';
+  const mock = http.createServer(async (req, res) => {
+    let raw = '';
+    for await (const chunk of req) raw += chunk;
+    calls.push(JSON.parse(raw));
+    res.setHeader('Content-Type', 'application/json');
+    res.end(JSON.stringify({ choices: [{ message: { content } }] }));
+  });
+  mock.listen(0, '127.0.0.1');
+  await once(mock, 'listening');
+  const config = {
+    AI_API_KEY: 'local-mock', AI_PROVIDER_NAME: 'Mock', AI_MONTHLY_LIMIT: '2',
+    AI_BASE_URL: 'http://127.0.0.1:' + mock.address().port
+  };
+  let server = await launch(dir, config);
+  t.after(async () => {
+    await server.close();
+    await new Promise(r => mock.close(r));
+    await rm(dir, { recursive: true, force: true });
+  });
+  const { cookie } = await register(server, 'plan@example.test');
+  const other = await register(server, 'other-plan@example.test');
+  const read = async (session = cookie) => (await request(server, '/api/state', 'GET', undefined, session)).data;
+  const settings = { focus: '增肌', sport: '健身', experience: '刚开始', equipment: '徒手', minutes: 30, dates: [testDate] };
+  const preview = async () => {
+    const data = await read();
+    return previewId(planSnapshot(data.entries, settings, testDate), data.ownerId, 'Mock');
+  };
+  const generate = (id, consent = true) => request(server, '/api/ai/plan', 'POST',
+    { settings, previewId: id, aiConsent: consent, language: 'en' }, cookie);
+  const change = (body, session = cookie, method = 'PUT') => request(server, '/api/plan', method, body, session);
+  const stale = await preview();
+  assert.equal((await generate(stale, false)).status, 400);
+  assert.equal((await generate()).status, 409);
+  await request(server, '/api/entries', 'POST', { kind: 'training', date: testDate,
+    data: { name: 'PRIVATE', type: '健身', intensity: 3, duration: 20 } }, cookie);
+  assert.equal((await generate(stale)).status, 409);
+  assert.equal(calls.length, 0);
+  const id = await preview();
+  assert.equal((await generate(id)).status, 502);
+  const row = { date: testDate, title: 'Test', details: 'Mock only', minutes: 45 };
+  content = JSON.stringify({ sessions: [row] });
+  assert.equal((await generate(id)).status, 502);
+  assert.equal((await read()).usage.used, 0);
+  row.minutes = 25;
+  content = JSON.stringify({ sessions: [row] });
+  const result = await generate(id);
+  assert.equal(result.status, 200);
+  assert.equal(result.data.usage.used, 1);
+  assert.equal(result.data.plans.active, null);
+  assert.equal(calls.at(-1).messages.length, 2);
+  assert.match(calls.at(-1).messages[0].content, /English/);
+  assert.doesNotMatch(JSON.stringify(calls), /PRIVATE|example.test/);
+  assert.deepEqual((await read(other.cookie)).plans, { active: null, draft: null });
+  assert.equal((await generate(id)).status, 409);
+  await server.close();
+  server = await launch(dir, config);
+  const { draft } = (await read()).plans;
+  assert.deepEqual(draft, result.data.plans.draft);
+  const save = { slot: 'draft', id: draft.id, activeId: null, sessions: [{ ...row, title: 'Edited' }] };
+  assert.equal((await change(save)).status, 409);
+  save.confirm = true;
+  assert.equal((await change(save, other.cookie)).status, 409);
+  assert.equal((await change({ ...save, sessions: [] })).status, 400);
+  const activated = (await change(save)).data.plans;
+  assert.equal(activated.draft, null);
+  assert.equal(activated.active.sessions[0].title, 'Edited');
+  assert.equal((await change(save)).status, 409);
+  const next = (await generate(id)).data.plans;
+  assert.deepEqual(next.active, activated.active);
+  assert.equal((await change({ ...save, id: next.draft.id })).status, 409);
+  const updated = await change({ ...save, id: next.draft.id, activeId: next.active.id, sessions: [row] });
+  assert.equal(updated.data.plans.active.sessions[0].title, 'Test');
+  assert.equal((await generate(id)).status, 429);
+  const data = (await request(server, '/api/export', 'GET', undefined, cookie)).data;
+  assert.deepEqual(data.plans, updated.data.plans);
+  assert.equal(data.entries.length, 1);
+  assert.equal(data.messages.length, 0);
+  assert.deepEqual(data.goal, {});
+  assert.equal((await change({ slot: 'active', id: updated.data.plans.active.id }, other.cookie, 'DELETE')).status, 409);
+  await request(server, '/api/account', 'DELETE', { password, confirm: '删除我的账户' }, cookie);
+  const db = new DatabaseSync(resolve(dir, 'xunlian.db'));
+  assert.equal(db.prepare('SELECT count(*) n FROM training_plans').get().n, 0);
   db.close();
 });

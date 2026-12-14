@@ -28,8 +28,7 @@ export function syncAppearance() {
   const dark = root.dataset.theme === 'dark';
   const button = document.querySelector('.theme-button');
   if (button) {
-    button.title = dark ? t('切换至浅色模式') : t('切换至深色模式');
-    button.setAttribute('aria-label', button.title);
+    button.setAttribute('aria-label', dark ? t('切换至浅色模式') : t('切换至深色模式'));
   }
   for (const button of document.querySelectorAll('[data-mode-choice]')) {
     button.setAttribute('aria-pressed', String(root.dataset.mode === button.dataset.modeChoice));

@@ -37,7 +37,7 @@ function dayButton(date, index, selected, today, annual) {
   const label = date + ' · ' + (future ? t('未来日期') : description(day));
   return `<button class="${annual ? 'heat-cell' : 'cal-day'}"
     data-day="${date}" data-level="${future ? 'future' : level(day)}"
-    title="${label}" aria-label="${label}" aria-pressed="${selected === date}"
+    aria-label="${label}" aria-pressed="${selected === date}"
     ${date === today ? 'aria-current="date"' : ''} ${future ? 'disabled' : ''}
     tabindex="${selected === date ? 0 : -1}">${annual ? '' : Number(date.slice(-2))}</button>`;
 }
@@ -129,7 +129,7 @@ export function bindCalendar(root) {
   heatObserver.observe(track);
   const info = root.querySelector('.heat-info');
   const saved = info.textContent;
-  const inspect = event => { info.textContent = event.target.title || saved; };
+  const inspect = event => { info.textContent = event.target.getAttribute('aria-label') || saved; };
   track.addEventListener('pointerover', inspect);
   track.addEventListener('focusin', inspect);
   track.addEventListener('pointerleave', () => { info.textContent = saved; });

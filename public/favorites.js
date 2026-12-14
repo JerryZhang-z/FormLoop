@@ -11,7 +11,7 @@ export function favoriteButton(entry, favorites, esc) {
   const hint = id ? t('取消收藏') : t('收藏动作');
   return `<button type="button" class="star-toggle" data-action="favorite"
     data-entry="${esc(entry.id)}" data-favorite="${esc(id)}" aria-pressed="${Boolean(id)}"
-    title="${hint}" aria-label="${hint} · ${esc(entry.data.name)}">${star}</button>`;
+    data-tip="${hint}" aria-label="${hint} · ${esc(entry.data.name)}">${star}</button>`;
 }
 
 function tile({ id, data }, esc, icon) {
@@ -19,12 +19,12 @@ function tile({ id, data }, esc, icon) {
     data.duration + ' ' + t('分钟')].filter(Boolean).join(' · ');
   return `<div class="favorite-tile">
     <button type="button" class="favorite-fill" data-action="use-favorite" data-id="${esc(id)}"
-      aria-label="${t('使用收藏')} · ${esc(data.name)}" title="${esc(summary)}">
+      aria-label="${t('使用收藏')} · ${esc(data.name)}">
       <span class="favorite-mark">${icon('dumbbell')}</span>
       <span><strong>${esc(data.name)}</strong><small>${esc(summary)}</small></span>
     </button>
     <button type="button" class="star-toggle" data-action="favorite" data-favorite="${esc(id)}"
-      aria-label="${t('取消收藏')} · ${esc(data.name)}" title="${t('取消收藏')}" aria-pressed="true">${star}</button>
+      aria-label="${t('取消收藏')} · ${esc(data.name)}" data-tip="${t('取消收藏')}" aria-pressed="true">${star}</button>
   </div>`;
 }
 

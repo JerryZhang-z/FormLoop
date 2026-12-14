@@ -1,0 +1,44 @@
+import { moveDay } from './calendar.js';
+import { weekSnapshot } from './week.js';
+
+export const choices = {
+  focus: ['减脂', '增肌', '保持状态'],
+  sport: ['健身', '跑步', '篮球', '混合训练'],
+  experience: ['刚开始', '有一定经验', '长期规律训练'],
+  equipment: ['徒手', '哑铃与弹力带', '健身房器械', '户外或球场']
+};
+
+export const weekDates = start => Array.from({ length: 7 }, (_, i) => moveDay(start, i));
+
+export function preferences(input, today) {
+  if (!input || !Array.isArray(input.dates)) return null;
+  const clean = {};
+  for (const [name, options] of Object.entries(choices)) {
+    if (!options.includes(input[name])) return null;
+    clean[name] = input[name];
+  }
+  if (!Number.isInteger(input.minutes) || input.minutes < 10 || input.minutes > 180) return null;
+  const dates = weekDates(today).filter(date => input.dates.includes(date));
+  if (!dates.length || dates.length !== input.dates.length) return null;
+  return { ...clean, minutes: input.minutes, dates };
+}
+
+// Only these previewed fields may leave the server. No names, notes, pain text or chat history.
+export function planSnapshot(entries, settings, today) {
+  const days = weekSnapshot(entries, {}, today).days.map(({ date, exerciseMinutes, sleepHours, fatigue }) =>
+    ({ date, exerciseMinutes, sleepHours, fatigue, effort: null, soreness: null, painReported: false, sports: [] }));
+  const byDate = new Map(days.map(day => [day.date, day]));
+  for (const { date, kind, data } of entries) {
+    const day = byDate.get(date);
+    if (!day) continue;
+    if (kind === 'training') {
+      day.effort = Math.max(day.effort ?? 0, data.intensity);
+      if (['健身', '跑步', '篮球', '其他'].includes(data.type) && !day.sports.includes(data.type)) day.sports.push(data.type);
+    }
+    if (kind === 'recovery') {
+      day.soreness = Math.max(day.soreness ?? 0, data.soreness);
+      if (data.pain?.trim()) day.painReported = true;
+    }
+  }
+  return { settings, days };
+}

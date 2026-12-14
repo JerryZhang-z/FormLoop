@@ -1,3 +1,4 @@
+import { planSnapshot } from '../public/plan.js';
 import { chatSnapshot, previewId } from '../public/ai-context.js';
 import assert from 'node:assert/strict';
 import { spawn } from 'node:child_process';
@@ -24,6 +25,13 @@ const upstream = createServer(async (req, res) => {
     return;
   }
   aiCalls++;
+  if (input.messages.at(-1).content.startsWith('{')) {
+    const { settings } = JSON.parse(input.messages.at(-1).content);
+    const sessions = settings.dates.map(date => ({ date, title: '模拟', minutes: 15, details: '仅用于本地测试' }));
+    res.setHeader('Content-Type', 'application/json');
+    res.end(JSON.stringify({ choices: [{ message: { content: JSON.stringify({ sessions }) } }] }));
+    return;
+  }
   assert.match(input.messages[0].content, /假数据跑步/);
   res.setHeader('Content-Type', 'application/json');
   res.end(JSON.stringify({ choices: [{ message: { content: '模拟上游已读取当前用户的跑步记录。' } }] }));
@@ -121,11 +129,23 @@ try {
   assert.deepEqual(replies.map(r => r.status).sort(), [200, 429]);
   assert.equal(aiCalls, 1);
   assert.equal((await api('/api/state', { cookie })).data.messages.length, 2);
+  const settings = { focus: '增肌', sport: '健身', experience: '刚开始', equipment: '徒手', minutes: 30, dates: [day] };
+  const otherState = (await api('/api/state', { cookie: other })).data;
+  const proof = await previewId(planSnapshot([], settings, day), otherState.ownerId, config.vars.AI_PROVIDER_NAME);
+  const generated = await api('/api/ai/plan', { method: 'POST', cookie: other,
+    body: { settings, aiConsent: true, previewId: proof } });
+  assert.equal(generated.status, 200);
+  const { draft } = generated.data.plans;
+  const saved = await api('/api/plan', { method: 'PUT', cookie: other,
+    body: { slot: 'draft', id: draft.id, confirm: true, activeId: null, sessions: draft.sessions } });
+  assert.equal(saved.status, 200);
   const stopped = once(child, 'exit');
   child.kill('SIGTERM');
   await stopped;
   await startWorker();
   const persisted = await api('/api/state', { cookie });
+  assert.equal(persisted.data.plans.active, null);
+  assert.deepEqual((await api('/api/state', { cookie: other })).data.plans, saved.data.plans);
   assert.deepEqual(persisted.data.restDays, [rest]);
   assert.equal(persisted.data.entries.length, 1);
   assert.equal(persisted.data.messages.length, 2);
@@ -134,7 +154,7 @@ try {
   assert.equal(removed.status, 200);
   assert.deepEqual(removed.data.favorites, []);
   assert.equal((await api('/api/state', { cookie })).data.entries.length, 1);
-  console.log('Cloudflare 本地运行通过：首页、同源限制、邀请和验证码、注册登录、记录、休息日与收藏隔离、重启持久化、管理员权限、AI 上下文与并发额度。');
+  console.log('Cloudflare 本地运行通过：首页、同源限制、邀请和验证码、注册登录、记录、休息日与收藏隔离、重启持久化、管理员权限、AI 计划、上下文与并发额度。');
 } catch (error) {
   console.error(output.split('\n').filter(line => /\[xunlian\]|Error|ERROR/.test(line)).slice(-16).join('\n'));
   throw error;
