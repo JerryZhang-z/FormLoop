@@ -1,0 +1,145 @@
+.favorites {
+  margin-bottom: 20px;
+  padding: 21px 24px;
+}
+.favorites-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+.favorites-head h2 { font-size: 15px; margin: 0; }
+.favorites-head h2 small {
+  border-radius: 12px;
+  font-size: 11px;
+  margin-left: 4px;
+  background: var(--green-soft);
+  color: var(--green-dark);
+  padding: 2px 8px;
+}
+.favorites-head p { color: var(--muted); font-size: 12px; margin: 3px 0 0; }
+.favorites-head .button { flex-shrink: 0; }
+.favorite-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(240px,100%),1fr));
+  gap: 10px;
+  margin-top: 16px;
+  max-height: 244px;
+  overflow-y: auto;
+  padding: 3px;
+  margin-inline: -3px;
+}
+.favorite-tile {
+  display: flex;
+  align-items: center;
+  border: 1px solid var(--line);
+  background: rgba(255,255,255,.5);
+  border-radius: 16px;
+  min-width: 0;
+  padding-right: 5px;
+  transition: background .2s, border-color .2s;
+}
+.favorite-tile:focus-within, .favorite-tile:hover { border-color: #7ab29b; background: var(--green-soft); }
+.favorite-fill {
+  padding: 14px 7px 14px 14px;
+  display: flex;
+  align-items: center;
+  gap: 11px;
+  flex: 1;
+  min-width: 0;
+  text-align: left;
+  background: none;
+  border: 0;
+  color: var(--ink);
+  border-radius: inherit;
+}
+.favorite-fill > span:last-child { min-width: 0; }
+.favorite-fill strong, .favorite-fill small { display: block; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+.favorite-fill strong { font-size: 13px; font-weight: 600; }
+.favorite-fill small { font-size: 11px; margin-top: 3px; color: var(--muted); }
+.favorite-mark {
+  display: grid;
+  place-items: center;
+  width: 36px;
+  height: 36px;
+  flex-shrink: 0;
+  background: var(--green-soft);
+  color: var(--green-dark);
+  border-radius: 12px;
+}
+.star-toggle, .record-actions .star-toggle { color: var(--muted); }
+.star-toggle {
+  width: 36px;
+  height: 36px;
+  display: grid;
+  place-items: center;
+  border: none;
+  border-radius: 50%;
+  background: transparent;
+  flex-shrink: 0;
+}
+.favorite-star { width: 18px; height: 18px; }
+.star-toggle[aria-pressed=true] .favorite-star, .favorite-choices .favorite-star,
+.favorite-option input:checked + span .favorite-star {
+  fill: #efb447;
+  color: #ad701b;
+}
+.record-actions button { width: 31px; height: 32px; }
+.record-actions .favorite-star { width: 17px; height: 17px; }
+.favorite-choices { margin: 0 0 16px; }
+.favorite-choices h3, .favorite-option span { display: flex; align-items: center; gap: 6px; margin: 0; font-size: 13px; }
+.favorite-choices > div {
+  margin: 6px -3px 0;
+  padding: 3px;
+  display: flex;
+  gap: 6px;
+  flex-wrap: wrap;
+  max-height: 108px;
+  overflow: auto;
+}
+.favorite-choices button {
+  display: flex;
+  gap: 6px;
+  align-items: center;
+  padding: 7px 10px;
+  background: var(--green-soft);
+  color: var(--green-dark);
+  font-size: 12px;
+  border: 1px solid transparent;
+  border-radius: 12px;
+  text-align: left;
+  overflow-wrap: anywhere;
+}
+.favorite-choices small { opacity: .85; flex-shrink: 0; }
+.favorite-choices button[aria-pressed=true] { border-color: var(--green); }
+.favorite-option {
+  cursor: pointer;
+  display: grid;
+  grid-template-columns: auto 1fr;
+  align-items: center;
+  column-gap: 10px;
+  padding: 10px 0;
+  color: var(--ink);
+}
+.favorite-option input { accent-color: var(--green); width: 17px; height: 17px; margin: 0; grid-row: 1 / 3; }
+.favorite-option small { color: var(--muted); font-size: 11px; }
+.favorite-option span { font-weight: 600; }
+@media (max-width: 640px) {
+  .favorites { padding: 16px; }
+  .favorites-head { align-items: flex-start; gap: 8px; }
+  .favorites-head p { font-size: 11px; }
+  .favorites-head .button { padding: 9px; }
+  .favorite-fill { padding: 10px; }
+  .favorite-grid { max-height: 214px; grid-template-columns: 1fr; gap: 7px; }
+  .record-row:has(.star-toggle) {
+    display: grid;
+    grid-template-columns: auto minmax(0,1fr) auto;
+    gap: 4px 10px;
+  }
+  .record-row:has(.star-toggle) .record-symbol { grid-row: 1 / 3; }
+  .record-row:has(.star-toggle) .record-info { grid-row: 1 / 3; }
+  .record-row:has(.star-toggle) .time { text-align: right; padding-right: 8px; }
+  .record-row:has(.star-toggle) .record-badge { display: none; }
+  .record-actions { grid-column: 3; }
+  .record-actions button { height: 34px; }
+}

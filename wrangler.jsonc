@@ -1,0 +1,29 @@
+{
+  "name": "xunlian-fitness",
+  "main": "worker.mjs",
+  "compatibility_date": "2026-10-25",
+  "compatibility_flags": ["nodejs_compat"],
+  "workers_dev": true,
+  "preview_urls": false,
+  "assets": {
+    "directory": "./public",
+    "binding": "ASSETS",
+    "run_worker_first": true
+  },
+  "durable_objects": {
+    "bindings": [{ "name": "STORE", "class_name": "XunlianStore" }]
+  },
+  "migrations": [{ "tag": "v1", "new_sqlite_classes": ["XunlianStore"] }],
+  "vars": {
+    "AI_BASE_URL": "https://api.deepseek.com",
+    "AI_PROVIDER_NAME": "DeepSeek",
+    "AI_MODEL": "deepseek-flash",
+    "AI_THINKING": "disabled",
+    "AI_PRIVACY_URL": "https://cdn.deepseek.com/policies/zh-CN/deepseek-privacy-policy.html",
+    "AI_MONTHLY_LIMIT": "20",
+    "AI_GLOBAL_MONTHLY_LIMIT": "200",
+    "SMTP_HOST": "smtp.163.com",
+    "SMTP_PORT": "465",
+    "MAIL_PROVIDER_NAME": "网易邮箱"
+  }
+}

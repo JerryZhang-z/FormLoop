@@ -1,0 +1,104 @@
+import { lstat, readFile, mkdir } from 'node:fs/promises';
+import { execFileSync } from 'node:child_process';
+import { resolve, join } from 'node:path';
+import { parseEnv } from 'node:util';
+
+const root = resolve(import.meta.dirname, '..');
+// Review each new path before distributing it. Never recursively include user files.
+const files = [
+  ".dockerignore",
+  ".env.example",
+  ".env.production.example",
+  ".github/workflows/ci.yml",
+  ".gitignore",
+  "AGENTS.md",
+  "CONTRIBUTING.md",
+  "LICENSE",
+  "README.md",
+  "SECURITY.md",
+  "deploy/vps/Caddyfile",
+  "deploy/vps/Dockerfile",
+  "deploy/vps/compose.yaml",
+  "docs/deployment/cloudflare.md",
+  "docs/deployment/vps.md",
+  "docs/images/ai.png",
+  "docs/images/dark.png",
+  "docs/images/favorites.png",
+  "docs/images/overview-en.png",
+  "docs/images/overview.png",
+  "docs/images/weekly.png",
+  "docs/requirements.md",
+  "lib/api.mjs",
+  "lib/backup.mjs",
+  "lib/favorites.mjs",
+  "lib/mail.mjs",
+  "lib/production-config.mjs",
+  "lib/storage.mjs",
+  "package.json",
+  "pages-entry/public/_routes.json",
+  "pages-entry/public/_worker.js",
+  "pages-entry/public/robots.txt",
+  "pages-entry/wrangler.jsonc",
+  "public/_headers",
+  "public/ai-context.js",
+  "public/app.js",
+  "public/appearance.css",
+  "public/appearance.js",
+  "public/chart-interactions.js",
+  "public/coach.js",
+  "public/daily-message.js",
+  "public/en.js",
+  "public/exercise.js",
+  "public/favicon.svg",
+  "public/favorites.css",
+  "public/favorites.js",
+  "public/fonts/Cormorant-OFL.txt",
+  "public/fonts/italic.woff",
+  "public/glass.css",
+  "public/i18n.js",
+  "public/index.html",
+  "public/style.css",
+  "public/theme-init.js",
+  "public/typography.css",
+  "public/week.css",
+  "public/week.js",
+  "public/weekly-view.js",
+  "scripts/admin.mjs",
+  "scripts/backup.mjs",
+  "scripts/check-ai.mjs",
+  "scripts/check-production.mjs",
+  "scripts/check.mjs",
+  "scripts/configure-mail.mjs",
+  "scripts/package-release.mjs",
+  "scripts/prepare-production.mjs",
+  "server.mjs",
+  "tests/ai-context.test.mjs",
+  "tests/cloudflare-smoke.mjs",
+  "tests/daily-message.test.mjs",
+  "tests/deployment.test.mjs",
+  "tests/integration.test.mjs",
+  "tests/language.test.mjs",
+  "tests/week.test.mjs",
+  "worker.mjs",
+  "wrangler.jsonc"
+];
+const secrets = [];
+for (const filename of ['.env', '.env.production']) {
+  try {
+    const env = parseEnv(await readFile(join(root, filename), 'utf8'));
+    for (const key of ['AI_API_KEY', 'SMTP_PASSWORD', 'BACKUP_KEY', 'INVITE_CODE']) if (env[key]?.length >= 16) secrets.push(Buffer.from(env[key]));
+  } catch (error) { if (error.code !== 'ENOENT') throw error; }
+}
+for (const filename of files) {
+  let path = root;
+  for (const part of filename.split('/')) {
+    path = join(path, part);
+    if ((await lstat(path)).isSymbolicLink()) throw Error('发布包拒绝符号链接：' + filename);
+  }
+  const content = await readFile(path);
+  if (secrets.some(secret => content.includes(secret))) throw Error('检测到私密值，拒绝打包：' + filename);
+}
+const directory = resolve(root, 'release'); await mkdir(directory, { recursive: true });
+const output = join(directory, 'xunlian-trial.tar.gz');
+execFileSync('tar', ['-czf', output, '--', ...files], { cwd: root, env: { ...process.env, COPYFILE_DISABLE: '1' }, stdio: ['ignore', 'ignore', 'pipe'] });
+console.log(`已生成发布包（${files.length} 个清单文件，发布前请审查内容）：${output}`);

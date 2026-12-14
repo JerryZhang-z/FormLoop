@@ -1,0 +1,88 @@
+@font-face {
+  font-family: "Cormorant Daily";
+  src: url("/fonts/italic.woff") format("woff");
+  font-style: italic;
+  font-weight: 600;
+  font-display: swap;
+}
+.language-toggle {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  height: 36px;
+  min-width: 56px;
+  gap: 5px;
+  padding: 0 10px;
+  border: 1px solid var(--glass-border);
+  border-radius: 20px;
+  color: #245946;
+  background: rgb(255 255 255 / 55%);
+  box-shadow: var(--glass-shadow);
+  font-size: 12px;
+  font-weight: 600;
+}
+.language-toggle .icon { width: 16px; height: 16px; }
+.language-toggle:hover { background: #fff; }
+.language-toggle:focus-visible { outline: 2px solid var(--green); outline-offset: 3px; }
+
+.daily-heading {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: center;
+  column-gap: 26px;
+  row-gap: 14px;
+  margin: 0 0 34px;
+}
+.daily-meta {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  font-size: 12px;
+  letter-spacing: .035em;
+  color: #4d6a5b;
+}
+.daily-name { font-weight: 600; color: #276653; overflow-wrap: anywhere; }
+.daily-rule { height: 1px; width: 32px; background: #82a595; }
+.daily-meta time { flex-shrink: 0; }
+#daily-quote {
+  grid-column: 1;
+  color: #194c3e;
+  font: italic 600 clamp(35px, 3.25vw, 52px) / 1.09 "Cormorant Daily", "Baskerville", Georgia, serif;
+  text-wrap: balance;
+  letter-spacing: -.018em;
+  margin: 0;
+}
+.daily-heading > .button { grid-column: 2; grid-row: 1 / 3; }
+html:lang(en) .header-wordmark, html:lang(en) .brand-title { letter-spacing: -.025em; }
+html:lang(en) .brand-tag { letter-spacing: .8px; }
+html:lang(en) .eyebrow { letter-spacing: .07em; }
+html:lang(en) .record-tabs { flex-wrap: wrap; }
+html:lang(en) .stat-value small { letter-spacing: 0; }
+html:lang(en) .record-info, html:lang(en) .setting-row > div, .chat-card, .chat-side { min-width: 0; }
+html:lang(en) .stat-foot, html:lang(en) .demo-notice { flex-wrap: wrap; }
+html:lang(en) .prompt { line-height: 1.55; }
+html:lang(en) .button { white-space: normal; line-height: 1.4; }
+html:lang(en) .page-head > .button, html:lang(en) .daily-heading > .button,
+html:lang(en) .composer-bottom > .button { white-space: nowrap; }
+@media (max-width: 960px) {
+  .daily-heading { column-gap: 16px; }
+  html:lang(en) .page-head { flex-wrap: wrap; }
+  html:lang(en) .page-head > .button { margin-top: 0; }
+}
+@media (max-width: 640px) {
+  .language-toggle { height: 34px; min-width: 46px; padding: 0 7px; gap: 4px; }
+  .language-toggle .icon { width: 14px; height: 14px; }
+  .daily-heading { display: flex; flex-direction: column; align-items: flex-start; gap: 10px; margin-bottom: 21px; }
+  #daily-quote { font-size: clamp(31px, 8vw, 39px); }
+  .daily-heading > .button { margin-top: 4px; font-size: 12px; padding: 10px 16px; }
+  .daily-meta { font-size: 11px; gap: 9px; }
+  html:lang(en) .stat-card { padding: 15px 12px; }
+  html:lang(en) .stat-value small { font-size: 11px; }
+  html:lang(en) .demo-notice { gap: 6px; }
+  html:lang(en) .demo-notice .text-button { font-size: 11px; }
+  html:lang(en) .composer-bottom { flex-wrap: wrap; }
+  html:lang(en) .chart-legend { flex-wrap: wrap; }
+}
+@media (max-width: 480px) {
+  .topbar .header-date { display: none; }
+}

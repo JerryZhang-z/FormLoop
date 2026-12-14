@@ -1,0 +1,11 @@
+*
+!server.mjs
+!lib/
+!lib/**
+!scripts/
+!scripts/**
+!public/
+!public/**
+!deploy/
+!deploy/vps/
+!deploy/vps/Dockerfile

@@ -1,0 +1,241 @@
+/* Preferences and controls */
+.theme-button .icon + .icon, html[data-theme=dark] .theme-button .icon:first-child { display: none; }
+html[data-theme=dark] .theme-button .icon + .icon { display: block; color: #ffdc90; }
+.appearance-panel, .theme-picker, .theme-picker button, .motion-control {
+  display: flex;
+  align-items: center;
+}
+.appearance-panel { gap: 15px; flex-wrap: wrap; padding: 22px 24px; margin-bottom: 20px; }
+.appearance-panel > div:first-child { margin-right: auto; }
+.appearance-panel h2 { margin: 0; font-size: 16px; }
+.appearance-panel p { margin: 5px 0 0; color: var(--muted); font-size: 12px; }
+.theme-picker { gap: 4px; padding: 4px; background: var(--line); border-radius: 15px; }
+.theme-picker button {
+  border: none;
+  border-radius: 12px;
+  background: transparent;
+  color: var(--muted);
+  justify-content: center;
+  gap: 6px;
+  padding: 10px 13px;
+  font-size: 13px;
+}
+.theme-picker button[aria-pressed=true] {
+  color: var(--green-dark);
+  background: var(--surface);
+  box-shadow: var(--glass-shadow);
+  font-weight: 600;
+}
+.theme-picker .icon { width: 16px; height: 16px; }
+.motion-control { font-size: 13px; gap: 8px; cursor: pointer; }
+.motion-control input { width: 17px; height: 17px; accent-color: var(--green); }
+@media(max-width: 640px) {
+  .topbar .theme-button { width: 32px; height: 32px; }
+  .appearance-panel { padding: 17px; }
+  .theme-picker { width: 100%; }
+  .theme-picker button { flex: 1; padding-inline: 4px; font-size: 12px; }
+}
+@media(max-width: 380px) {
+  .topbar .language-toggle .icon { display: none; }
+  .topbar .language-toggle { min-width: 32px; }
+  .topbar .topbar-right, .topbar .header-brand { gap: 5px; }
+  .topbar .header-wordmark { font-size: 14px; }
+}
+@media(max-width: 355px) {
+  .topbar .header-home .brand-mark { display: none; }
+}
+
+/* Night palette. Keep translucent layers distinct over the dark blue/teal ground. */
+html[data-theme=dark] {
+  color-scheme: dark;
+  --bg: #0b161d;
+  --surface: rgba(30, 48, 55, .8);
+  --ink: #e6f4f0;
+  --muted: #aac4c1;
+  --line: rgba(185, 228, 221, .134);
+  --green: #7adfbe;
+  --green-dark: #9feace;
+  --green-soft: rgba(95, 207, 166, .13);
+  --glass-border: rgba(181, 230, 220, .14);
+  --glass-shadow: 0 12px 32px #030b111e, inset 0 1px 0 #d9fff609;
+  --glass-field: rgba(5, 16, 23, .46);
+  --glass-tint: rgba(227, 255, 253, .048);
+  --amber: #edbb75;
+  background: var(--bg);
+  color: var(--ink);
+}
+[data-theme=dark] body {
+  background:
+    radial-gradient(ellipse at 12% 27%, #1a564956, transparent 46%),
+    radial-gradient(ellipse at 90% 4%, #344d7c66, transparent 54%),
+    radial-gradient(ellipse at 80% 92%, #59446c2b, transparent 46%),
+    linear-gradient(136deg,#0b191e,#101922 64%,#0b171d);
+  background-attachment: fixed;
+  color: var(--ink);
+}
+[data-theme=dark] :is(.card, .sidebar, .topbar, dialog, .modal-head) {
+  background: linear-gradient(120deg,#e4fff905,transparent 75%), var(--surface);
+  border-color: var(--glass-border);
+  box-shadow: var(--glass-shadow);
+  color: var(--ink);
+}
+[data-theme=dark] :is(.sidebar,.topbar) { background: rgba(16,34,40,.83); }
+[data-theme=dark] dialog { background: #13272ff7; box-shadow: 0 32px 95px #02080d8c, inset 0 1px 0 #eeffff10; }
+[data-theme=dark] dialog::backdrop { background: #01081193; }
+[data-theme=dark] .modal-head { background: #192f36ef; box-shadow: none; }
+[data-theme=dark] :is(.card-head,.chat-head,.record-row,.setting-row,.goal-mini,.goal-detail,.record-tabs,
+  .footer,.divider,.auth-end,.context-item,.sidebar-bottom,.profile-button,.week-preview td,.week-preview th,
+  .history-table td,.history-table th,.trial-card,.field,.settings-list) { border-color: var(--line); }
+[data-theme=dark] :is(.brand-title,.header-wordmark,.breadcrumb strong,.profile-name,.page-head h1,
+  .card-title,.stat-value,.record-info strong,.coach-card h3,.measurement strong,.goal-detail strong,
+  .chat-welcome h2,.chat-identity strong,.chat-side h3,.context-item strong,.goal-mini strong,
+  .week-preview th,.week-preview td,.record-choice strong,.privacy-content h3,.modal-head h2,
+  .setting-row strong,.section-card h2,.setting-row h3,.history-table td,.goal-heading,.field,.field label,
+  .field input,.field select,.field textarea,.filter-group input,.chat-composer textarea,.goal-hero h2,
+  .goal-numbers strong,.goal-progress-label strong) { color: var(--ink); }
+[data-theme=dark] #daily-quote { color: #dcfff3; }
+[data-theme=dark] :is(.daily-name,.trial-card strong,.trial-card .eyebrow,.chart-summary strong,.text-button,
+  .source-link,.coach-title,.goal-numbers strong,.goal-arrow,.privacy-content a,.demo-notice .text-button,
+  .chart-summary strong[style]) { color: var(--green-dark) !important; }
+[data-theme=dark] :is(.daily-meta,.brand-tag,.header-wordmark small,.nav-item,.nav-caption,.footer,
+  .profile-sub,.profile-button,.trial-card p,.header-weekday,.topbar-right .sync-label,.eyebrow,
+  .stat-top,.stat-foot,.stat-value small,.card-subtitle,.chart-summary small,.chart-summary .label,
+  .chart-legend,.record-tab,.record-info p,.record-row .time,.record-actions button,.record-empty,
+  .goal-progress-label,.goal-mini-label,.goal-hero p,.goal-detail span,.goal-detail small,
+  .measurement span,.measurement small,.goal-numbers small,.page-head p,.coach-card p,.context-item,
+  .tab,.metric-picker button,.record-choice small,.modal-intro,.privacy-content,.privacy-content p,
+  .chat-side p,.chat-welcome p,.chat-identity small,.message-label,.setting-row p,.section-card > p,
+  .composer-bottom small,.composer-bottom label,.consent,.auth-end,.auth-switch button,.password-toggle,
+  .week-preview,.history-table th,.loading-screen,.goal-content small,.week-dot,.list-header) {
+  color: var(--muted);
+}
+[data-theme=dark] :is(.record-tab.active,.record-tab:hover) { color: var(--green); border-color: var(--green); }
+[data-theme=dark] :is(.avatar,.nav-item.active,.new-pill,.tag,.coach-chip,.goal-mode,.trend,
+  .record-badge,.ai-avatar,.stat-icon,.record-symbol,.header-avatar,.week-dot.done,.user .bubble,
+  .button.soft,.button.secondary,.button.ghost,.tabs .tab.active,.metric-picker button.active,
+  .auth-switch button.active,.theme-picker button[aria-pressed=true]) {
+  background: var(--green-soft);
+  color: var(--green-dark);
+  border-color: #81e1bd26;
+  box-shadow: none;
+}
+[data-theme=dark] :is(.header-date,.icon-button,.language-toggle,.profile-button:hover,
+  .breadcrumb,.nav-item:not(.active):hover,.trial-card,.record-choice,.record-actions button:hover,
+  .measurement,.goal-detail,.record-empty,.prompt,.bubble,.week-dot:not(.done),.favorite-tile) {
+  background: var(--glass-tint);
+  border-color: var(--line);
+  color: var(--ink);
+  box-shadow: none;
+}
+[data-theme=dark] :is(.button.secondary:hover,.button.ghost:hover,.prompt:hover,.record-choice:hover,
+  .icon-button:hover,.language-toggle:hover,.favorite-tile:hover,.favorite-tile:focus-within,
+  .favorite-choices button:hover,.record-actions button:hover) {
+  background: #82dcc023;
+  color: var(--green-dark);
+  border-color: #94e6c958;
+}
+[data-theme=dark] .button:not(.secondary,.ghost,.soft,.danger) {
+  background: linear-gradient(148deg,#9aebcc,#65cdb1);
+  color: #0b302a;
+  box-shadow: inset 0 1px 1px #ffffff52,0 4px 18px #0b242946;
+  border-color: #a0e5cd66;
+}
+[data-theme=dark] :is(.coach-card,.goal-hero) {
+  border-color: var(--glass-border);
+  background: radial-gradient(ellipse at right bottom,#95cfaf12,transparent 63%),linear-gradient(125deg,#1e443fdf,#1b3637c9);
+}
+[data-theme=dark] :is(.coach-orbit,.coach-orbit::after,.coach-orbit::before) { border-color: #98ecca26; }
+[data-theme=dark] .chart-svg text { fill: var(--muted); }
+[data-theme=dark] .chart-svg line { stroke: #d1eee11f; }
+[data-theme=dark] .trend-path, [data-theme=dark] .chart-dot { stroke: var(--green); }
+[data-theme=dark] .chart-dot { fill: #183539; }
+[data-theme=dark] :is(.chart-dot:hover,.chart-dot:focus) { fill: var(--green); }
+[data-theme=dark] .chart-legend .legend-dot { background: var(--green); }
+[data-theme=dark] .legend-dot.muted { background: #4e746c; }
+[data-theme=dark] :is(.stat-icon.orange,.record-symbol.nutrition,.notice.warning) {
+  background: #c982362b; color: var(--amber); border-color: #d4965226;
+}
+[data-theme=dark] :is(.stat-icon.purple,.record-symbol.sleep) {
+  background: #b18bfc24; color: #d0b6ff; border-color: #ba94ff26;
+}
+[data-theme=dark] :is(.demo-notice,.notice.info,.stat-icon.blue,.record-symbol.recovery) {
+  background: #6392c424; color: #b8dbf9; border-color: #9ecfff26; box-shadow: none;
+}
+[data-theme=dark] :is(.field input,.field select,.field textarea,.filter-group input,.chat-composer,
+  .auth-switch,.tabs,.metric-picker button:not(.active),.goal-progress,.trial-meter,.history-table th) {
+  background: var(--glass-field);
+  border-color: var(--line);
+  color: var(--ink);
+  box-shadow: none;
+}
+[data-theme=dark] :is(.field input,.field select,.field textarea,.chat-composer,.filter-group input):focus-within {
+  border-color: var(--green);
+  box-shadow: 0 0 0 3px #81ddbd24;
+}
+[data-theme=dark] :is(input,textarea)::placeholder { color: #8fa9ad; }
+[data-theme=dark] :is(select option, .skip-link) { background: #142a32; color: var(--ink); }
+[data-theme=dark] .notice { box-shadow: none; }
+[data-theme=dark] .notice:not(.warning,.info) {
+  color: #b0daca; background: #4fc59e15; border-color: #96e4bb18;
+}
+[data-theme=dark] .button.danger { color: #ffc7c4; background: #6c3437; border-color: #be667546; }
+[data-theme=dark] :is(.form-error,.text-button.danger) { color: #ffb4ae; }
+[data-theme=dark] .favorite-star { stroke-width: 1.7; }
+[data-theme=dark] :is(.star-toggle[aria-pressed=true], .favorite-choices, .favorite-option input:checked + span) .favorite-star {
+  color: #ffd17c; fill: #ffc569;
+}
+[data-theme=dark] .week-preview .no-log { color: #8ca39e; }
+[data-theme=dark] #toast { background: #d5f8e9; color: #122c24; }
+[data-theme=dark] :focus-visible { outline-color: var(--green); }
+@media (prefers-reduced-transparency: reduce) {
+  [data-theme=dark] :is(.sidebar, .topbar, .card, dialog, .modal-head) { background: #192e35; }
+}
+
+/* Motion is short, tied to a user action, and never required to see data. */
+@keyframes enter-page { from { opacity: .45; transform: translateY(5px); } }
+@keyframes highlight-field { from { background: var(--green-soft); } to { background: transparent; } }
+@keyframes star-pop { 40% { transform: scale(1.32) rotate(-12deg); } }
+@keyframes trace-curve { from { clip-path: inset(0 100% 0 0); } to { clip-path: inset(0 0 0 0); } }
+@keyframes turn-icon { from { transform: rotate(-38deg) scale(.68); opacity: .35; } }
+@media(prefers-reduced-motion: no-preference) {
+  .page-arrive { animation: enter-page .22s ease-out; }
+  .filled { animation: highlight-field .65s ease-out; }
+  .favorite-changed .favorite-star { animation: star-pop .34s ease-in-out; }
+  .theme-button .icon { animation: turn-icon .26s ease-out; }
+  .trend-path { animation: trace-curve .54s cubic-bezier(.24,.68,.37,1); }
+  .chart-dot { transition: r .16s ease, fill .16s ease; }
+  .chart-dot:focus { r: 5; }
+  .stat-card { transition: transform .19s, box-shadow .19s; }
+  button:not(:disabled):active { transform: scale(.97); }
+  @media(hover:hover) {
+    .stat-card:hover { transform: translateY(-3px); box-shadow: 0 13px 29px #031e2114; }
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after { animation: none !important; transition: none !important; scroll-behavior: auto !important; }
+  button:active, button:hover { transform: none !important; }
+}
+html[data-motion=reduced] *, html[data-motion=reduced] *::before, html[data-motion=reduced] *::after {
+  animation: none !important; transition: none !important; scroll-behavior: auto !important;
+}
+html[data-motion=reduced] :is(button:active,button:hover,.stat-card:hover) { transform: none !important; }
+
+.chart-wrap { position: relative; }
+.chart-readout {
+  position: absolute;
+  z-index: 2;
+  padding: 6px 11px;
+  pointer-events: none;
+  border-radius: 10px;
+  background: var(--ink);
+  color: var(--bg);
+  box-shadow: 0 5px 16px #041c231a;
+  font-size: 12px;
+  font-weight: 550;
+  font-variant-numeric: tabular-nums;
+}
+.chart-dot.inspecting, [data-theme=dark] .chart-dot.inspecting { fill: var(--green); r: 5; }
+@media(max-width: 460px) {
+  html:lang(en) #record-form[data-kind=training] .field-grid { grid-template-columns: 1fr; }
+  html:lang(en) #record-form[data-kind=training] .field { min-width: 0; }
+}

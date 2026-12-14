@@ -1,0 +1,12 @@
+{
+    email {$TLS_EMAIL}
+    # Admin API stays within the proxy container; not exposed on host networking.
+    admin off
+}
+
+{$DEPLOY_DOMAIN} {
+    encode zstd gzip
+    header Strict-Transport-Security "max-age=31536000"
+    reverse_proxy 127.0.0.1:4173
+    # Access logging is deliberately off; do not record user URLs or credentials.
+}

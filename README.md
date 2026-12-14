@@ -1,0 +1,140 @@
+<p align="center">
+  <img src="public/favicon.svg" width="64" height="64" alt="">
+</p>
+
+<h1 align="center">循练 · Xunlian</h1>
+
+<p align="center">
+  把今天的训练、饮食与睡眠，变成下一次训练前可以问的问题。<br>
+  <em>A bilingual fitness journal and AI coach grounded in your own records.</em>
+</p>
+
+<p align="center">
+  <a href="#快速开始">快速开始</a> ·
+  <a href="#常用动作">常用动作</a> ·
+  <a href="#近七天报告">每周报告</a> ·
+  <a href="#提问前能看到什么">AI 与隐私</a> ·
+  <a href="#运行架构">运行架构</a> ·
+  <a href="docs/deployment/cloudflare.md">Cloudflare 部署</a> ·
+  <a href="CONTRIBUTING.md">参与开发</a> ·
+  <a href="LICENSE">MIT License</a>
+</p>
+
+![循练今日概览，展示近七天的体重趋势、今日记录和训练后的提问入口](docs/images/overview.png)
+
+<details>
+<summary>English preview · Switch languages without leaving your page</summary>
+
+![English overview with a daily quote, weight chart and workout suggestions](docs/images/overview-en.png)
+
+Run `npm start` with Node.js 24 or newer. Open <http://127.0.0.1:4173> and select **EN** beside your avatar. Explore sample data without signing in. A server-side API key is required for AI replies.
+
+</details>
+
+**今天练了腿，明天能不能再练？** 在循练里，记下训练时长和主观强度，再补充睡眠、疲劳和酸痛感受。首页会根据当天记录推荐一个问题。你可以修改它，查看预计会用到哪些数据，再决定是否发送给 AI。
+
+- **轻量记录**　支持健身、跑步和篮球。饮食可以只写“一碗饭、两个鸡蛋”，热量和蛋白质允许留空。
+- **长期变化**　按 7、30 或 90 天查看身体指标、睡眠、营养与运动趋势。缺失日期留空，保留目标修改历史。
+- **个人空间**　新账户从空白开始，支持补记、修改、导出和删除。示例记录仅用于预览。
+- **双语切换**　点击头像旁的 **EN / 中** 即可切换。浏览器记住选择，个人记录和历史回答保留原文。新发起的 AI 请求按当前语言指定回复语言。
+- **每日寄语**　40 条英文斜体寄语按用户轮换，北京时间每日更新。同一天切换语言、刷新或换设备仍是同一句，不消耗 AI 额度。
+
+## 快速开始
+
+需要 **Node.js 24 或更新版本**。在项目根目录运行以下命令，无需安装应用依赖或构建前端。
+
+```sh
+node --version
+npm start
+```
+
+打开 <http://127.0.0.1:4173>。按 `Control+C` 停止服务。
+
+1. **直接预览**　无需注册或密钥。在「今日概览」切换图表范围，点击「带着问题去聊聊」查看提问草稿。
+2. **试用记录**　默认开发环境允许本机注册。使用虚构资料创建账户，添加一条运动记录，刷新页面确认保存。数据库位于 `data/xunlian.db`，与云端独立。
+3. **按需接入 AI**　首次配置时将 [配置模板](.env.example) 复制为 `.env`，保留已有配置。填写 `AI_API_KEY`，核对 `AI_BASE_URL`、`AI_MODEL`、`AI_PROVIDER_NAME` 和 `AI_PRIVACY_URL` 后重启服务。未启用时仍可记录和查看趋势，也不会生成模拟回答。
+
+> 默认本机配置仅用于开发。邀请他人使用前，请按部署文档配置 HTTPS、邀请码、邮件验证、运营者信息和服务额度。真实模型请求可能产生费用。
+
+## 常用动作
+
+在「每日记录」中点击运动记录旁的星标，或在运动表单中勾选「同时收藏此动作」。点选收藏可直接带入运动类型、名称、部位、重量、时长和强度。日期与开始时间使用本次填写的值，确认保存后才会增加训练记录。
+
+![每日记录中展示的三项常用动作与收藏星标](docs/images/favorites.png)
+
+每个账户拥有独立的收藏。同类同名动作再次收藏时会更新模板。取消收藏不会删除历史训练，删除训练也不会清除收藏。收藏随个人数据导出和账户删除，未实际记录的模板不参与图表、问答或周报。
+
+## 外观与交互
+
+顶栏的月亮或太阳按钮可以切换深浅模式。「个人设置 → 外观」还可以切回跟随系统。偏好保存在当前浏览器，切换外观不会刷新页面。悬停、轻触或用键盘聚焦图表上的测量点即可查看数值。网站和系统任一处开启「减少动态效果」都会关闭过渡动画。
+
+<details>
+<summary>查看深色模式 · Dark mode</summary>
+
+![深色模式下的每日寄语、训练统计和体重折线图](docs/images/dark.png)
+
+</details>
+
+## 近七天报告
+
+打开「数据趋势」，点击「预览周报数据」。无论图表选中了哪个区间，周报都覆盖北京时间今天和前六天。预览不消耗额度，示例空间也能查看。
+
+![近七天报告预览，列出每日运动分钟、饮食条数、睡眠时长、体重与疲劳评分](docs/images/weekly.png)
+
+- 登录且启用 AI 后，勾选本次发送许可，再点击「生成周报」。成功使用一次 AI 额度，失败不扣。报告保存在 AI 对话中，不会定时生成。
+- [汇总逻辑](public/week.js) 只选取预览中的数值、日期和目标方向。模型不会收到个人备注、原始记录或历史对话。饮食条数无法推算营养摄入，未记录的天数保留空白。
+- 如果预览后数据发生变化，服务器会要求重新预览。没有可用记录时，先记录一项再试。
+
+## 提问前能看到什么
+
+![AI 健身助手的示例界面，右侧列出目标、各类记录条数与对话范围](docs/images/ai.png)
+
+首页推荐问题在浏览器本地生成。普通问答需要登录并逐次确认。界面预览与服务端共用[记录筛选规则](public/ai-context.js)，服务端按登录账户读取数据。其他设备同步修改记录时，实际发送范围可能与预览有差异。
+
+| 内容 | 单次请求的范围 |
+| --- | --- |
+| 问题与目标 | 当前问题、已保存的目标 |
+| 运动、饮食、睡眠、恢复 | 含今天在内的近 30 天，最多 120 条，按日期从近到远选取，并限制文本总量 |
+| 身体测量 | 最近 6 次，可早于 30 天 |
+| 历史对话 | 最近 8 条消息，每条最多 2,000 个字符 |
+
+系统不附加账户邮箱和密码。问题与记录备注可能含有个人信息，填写时请留意。管理员可按权限查看业务记录及对话，查看操作会留下审计记录。详见[安全说明](SECURITY.md)。
+
+AI 可能误读份量、遗漏事实或引用不准确。请对照原始记录和来源核查建议。循练面向成年人的日常运动管理，无法诊断伤病或确定精确的恢复时间。
+
+## 字体与语言
+
+[界面翻译](public/en.js) 与[每日寄语](public/daily-message.js) 分开维护。表单选项保留稳定的存储值。仅翻译界面标签、枚举名称和示例数据，请勿对用户输入直接套用翻译表。
+
+寄语在本地加载 [Cormorant Garamond Italic](https://github.com/google/fonts/tree/main/ofl/cormorantgaramond) 的 WOFF 字形子集。该字体采用 SIL OFL 1.1，详见 [Cormorant 声明](public/fonts/Cormorant-OFL.txt)。该声明只适用于字体。扩展寄语时需检查新字形是否包含在子集中。
+
+## 运行架构
+
+前端由原生 HTML、CSS 和 JavaScript 组成，两个运行环境共用 [API](lib/api.mjs) 和[数据表定义](lib/storage.mjs)。
+
+| 环境 | 请求路径 | 数据存储 |
+| --- | --- | --- |
+| 本机 | 浏览器 → [Node.js HTTP 服务](server.mjs) | 本机 SQLite |
+| Cloudflare | 浏览器 → 可选 [Pages 入口](pages-entry/public/_worker.js) → [Worker](worker.mjs) | SQLite Durable Object |
+
+云端试用版使用单个 Durable Object。数据按用户隔离，尚未验证大规模并发。备份和恢复方式随部署环境变化。参见 [Cloudflare 部署](docs/deployment/cloudflare.md) 或 [VPS 部署](docs/deployment/vps.md)。
+
+## 开发与验证
+
+```sh
+npm run dev
+npm run check
+npm test
+```
+
+`npm run dev` 启动文件监听，可另开终端运行检查和测试。集成测试需要本机回环端口和 OpenSSL，使用临时数据库、虚构账户及模拟邮件和模型服务。默认测试不调用付费模型。[CI 配置](.github/workflows/ci.yml) 在 Node.js 24 和 26 上执行检查与测试。
+
+- [产品需求与验收](docs/requirements.md) · [贡献指南](CONTRIBUTING.md) · [安全说明](SECURITY.md)
+- 在仓库根目录运行 `node scripts/package-release.mjs` 生成 `release/xunlian-trial.tar.gz`。该命令只创建本地源码包。发布前仍需核对文件清单及提交历史。
+
+
+## 许可证
+
+项目代码采用 [MIT License](LICENSE)。Copyright © 2026 Jerry Zhang.
+
+随附的 Cormorant Garamond 字体保留其独立的 [SIL Open Font License 1.1](public/fonts/Cormorant-OFL.txt)。
