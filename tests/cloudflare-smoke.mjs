@@ -104,6 +104,10 @@ try {
   assert.equal((await api('/api/state', { cookie: login.cookie.split(';')[0] })).data.entries.length, 1);
   const state = (await api('/api/state', { cookie })).data;
   const day = new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Shanghai' }).format(new Date());
+  const rest = '2024-02-29';
+  const marked = await api('/api/rest-days', { method: 'PUT', cookie, body: { date: rest } });
+  assert.deepEqual(marked.data.restDays, [rest]);
+  assert.deepEqual((await api('/api/state', { cookie: other })).data.restDays, []);
   const id = await previewId(chatSnapshot(state, day), state.ownerId, config.vars.AI_PROVIDER_NAME);
   const chat = () => api('/api/ai/chat', { method: 'POST', cookie, body: { question: '如何安排训练？', aiConsent: true, previewId: id } });
   const replies = await Promise.all([chat(), chat()]);
@@ -115,6 +119,7 @@ try {
   await stopped;
   await startWorker();
   const persisted = await api('/api/state', { cookie });
+  assert.deepEqual(persisted.data.restDays, [rest]);
   assert.equal(persisted.data.entries.length, 1);
   assert.equal(persisted.data.messages.length, 2);
   assert.equal(persisted.data.favorites[0].id, favorite.id);
@@ -122,7 +127,7 @@ try {
   assert.equal(removed.status, 200);
   assert.deepEqual(removed.data.favorites, []);
   assert.equal((await api('/api/state', { cookie })).data.entries.length, 1);
-  console.log('Cloudflare 本地运行通过：首页、同源限制、邀请和验证码、注册登录、记录与收藏隔离、重启持久化、管理员权限、AI 上下文与并发额度。');
+  console.log('Cloudflare 本地运行通过：首页、同源限制、邀请和验证码、注册登录、记录、休息日与收藏隔离、重启持久化、管理员权限、AI 上下文与并发额度。');
 } catch (error) {
   console.error(output.split('\n').filter(line => /\[xunlian\]|Error|ERROR/.test(line)).slice(-16).join('\n'));
   throw error;

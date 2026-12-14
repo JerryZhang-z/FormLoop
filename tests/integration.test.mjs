@@ -366,3 +366,33 @@ test('常用动作按账户隔离，支持复用、去重、独立删除和随�
   assert.equal(db.prepare('SELECT count(*) AS n FROM favorites').get().n, 0);
   db.close();
 });
+
+test('休息标记按账户保存，可导出、取消，新增或移入训练时清除', async t => {
+  const dir = await mkdtemp(resolve(tmpdir(), 'xunlian-rest-'));
+  const server = await launch(dir);
+  t.after(async () => { await server.close(); await rm(dir, { recursive: true, force: true }); });
+  const { cookie } = await register(server, 'rest@example.test');
+  const other = await register(server, 'other@example.test');
+  const rest = (date, method = 'PUT') => request(server, '/api/rest-days', method, { date }, cookie);
+  const read = async (session = cookie) => (await request(server, '/api/export', 'GET', undefined, session)).data.restDays;
+  assert.equal((await rest('2999-01-01')).status, 400);
+  await rest(testDate);
+  await rest(testDate);
+  assert.deepEqual(await read(), [testDate]);
+  assert.deepEqual(await read(other.cookie), []);
+  await rest(testDate, 'DELETE');
+  assert.deepEqual(await read(), []);
+  await rest(testDate);
+  const workout = { date: testDate, kind: 'training', data: { type: '跑步', name: '慢跑', duration: 25, intensity: 2 } };
+  const saved = await request(server, '/api/entries', 'POST', workout, cookie);
+  assert.deepEqual(await read(), []);
+  assert.equal((await rest(testDate)).status, 409);
+  await rest(yesterday);
+  await request(server, '/api/entries/' + saved.data.id, 'PUT', { ...workout, date: yesterday }, cookie);
+  assert.deepEqual(await read(), []);
+  await rest(testDate);
+  await request(server, '/api/account', 'DELETE', { password, confirm: '删除我的账户' }, cookie);
+  const db = new DatabaseSync(resolve(dir, 'xunlian.db'));
+  assert.equal(db.prepare('SELECT COUNT(*) n FROM rest_days').get().n, 0);
+  db.close();
+});
