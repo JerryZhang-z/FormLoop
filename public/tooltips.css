@@ -32,3 +32,21 @@
   transform: translate(-50%, -45%) rotate(45deg);
 }
 .field .password-rule { display: block; margin-top: 5px; font-size: 12px; color: var(--muted); font-weight: 400; }
+
+.control-hint, .chart-readout {
+  color: var(--ink);
+  background: var(--light), var(--sheet);
+  box-shadow: var(--bevel), 0 6px 18px var(--lift);
+  -webkit-backdrop-filter: blur(15px) saturate(142%);
+  backdrop-filter: blur(15px) saturate(142%);
+  animation: hint-in .13s ease-out;
+}
+.control-hint::after, .chart-readout::after {
+  background: var(--sheet);
+  border-right: 1px solid var(--rim);
+  border-bottom: 1px solid var(--rim);
+}
+.control-hint[data-side=below]::after, .chart-readout[data-side=below]::after {
+  transform: translate(-50%, -45%) rotate(225deg);
+}
+@keyframes hint-in { from { opacity: 0; } to { opacity: 1; } }

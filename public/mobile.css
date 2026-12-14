@@ -55,7 +55,7 @@
   .mobile-dock button[aria-current] { color: var(--green-dark); background: var(--green-soft); font-weight: 650; }
   .mobile-dock button[data-action=add] span { background: var(--green); color: var(--bg); }
   .mobile-dock .icon { width: 20px; height: 20px; }
-  #toast { bottom: calc(92px + env(safe-area-inset-bottom)); }
+
   body:has(textarea:focus, input:focus) .mobile-dock, .sidebar.open ~ .mobile-dock { display: none; }
   .install-panel { padding: 16px; }
   .install-panel button { width: 100%; }

@@ -185,7 +185,7 @@ html[data-theme=dark] {
   color: #ffd17c; fill: #ffc569;
 }
 [data-theme=dark] .week-preview .no-log { color: #8ca39e; }
-[data-theme=dark] #toast { background: #d5f8e9; color: #122c24; }
+
 [data-theme=dark] :focus-visible { outline-color: var(--green); }
 @media (prefers-reduced-transparency: reduce) {
   [data-theme=dark] :is(.sidebar, .topbar, .card, dialog, .modal-head) { background: #192e35; }

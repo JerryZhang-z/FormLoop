@@ -128,7 +128,7 @@ export function todayPlan(plans, today, esc, icon) {
 }
 
 export function createPlanner(state, ui) {
-  const { today, api, esc, render, toast, openModal, closeModal, modalFooter, loadState } = ui;
+  const { today, api, esc, render, toast, island, openModal, closeModal, modalFooter, loadState } = ui;
   let options, pending, editing, generating = false;
   function view() {
     const { draft, active } = state.plans;
@@ -158,7 +158,7 @@ export function createPlanner(state, ui) {
     const fields = new FormData(form);
     const submitter = form.querySelector('[type=submit]');
     const error = form.querySelector('.form-error');
-    const fail = message => { if (form.isConnected && error) error.textContent = message; else toast(message); };
+    const fail = message => { if (form.isConnected && error) error.textContent = message; else toast(message, 'error'); };
     if (form.id === 'plan-setup') {
       remember(form);
       const settings = preferences(options, today());
@@ -173,6 +173,7 @@ export function createPlanner(state, ui) {
     const generatingNow = form.id === 'plan-preview';
     if (generatingNow && (generating || !fields.has('consent'))) return;
     submitter.disabled = true;
+    let finish;
     try {
       let result;
       if (generatingNow) {
@@ -184,6 +185,7 @@ export function createPlanner(state, ui) {
         render();
         const id = await previewId(snapshot, owner.id, provider);
         if (owner !== state.user) return;
+        finish = island.start({ title: '正在生成训练计划', page: 'plan', link: '查看计划' });
         result = await api('/api/ai/plan', 'POST', { settings: snapshot.settings, previewId: id, aiConsent: true, language: lang });
       } else {
         const { slot, plan, activeId } = editing;
@@ -202,9 +204,12 @@ export function createPlanner(state, ui) {
       state.plans = result.plans;
       if (result.usage) state.usage = result.usage;
       if (state.page === 'plan') window.scrollTo({ top: 0, behavior: 'instant' });
-      toast(generatingNow ? t('草稿已生成，请核对后确认。') : t('训练计划已更新。'));
+      if (finish) finish({ kind: 'success', title: '训练计划已生成', detail: '草稿已生成，请核对后确认。',
+        page: 'plan', link: '查看草稿', expanded: true });
+      else toast(t('训练计划已更新。'));
     } catch (e) {
       if (owner !== state.user) return;
+      finish?.({ kind: 'error', title: '计划未生成', detail: e.message, page: 'plan', link: '返回核对' });
       if (e.status === 409) {
         if (form.isConnected) closeModal();
         const config = await api('/api/config');
@@ -212,7 +217,7 @@ export function createPlanner(state, ui) {
         state.config = config;
         await loadState();
       }
-      if (owner === state.user) fail(e.message);
+      if (!finish && owner === state.user) fail(e.message);
     } finally {
       if (owner === state.user && generatingNow) generating = false;
       if (owner === state.user && ['overview', 'plan'].includes(state.page)) render();

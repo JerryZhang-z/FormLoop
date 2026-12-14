@@ -22,12 +22,27 @@
   <link rel="stylesheet" href="/mobile.css">
   <link rel="stylesheet" href="/plan.css">
   <link rel="stylesheet" href="/tooltips.css">
+  <link rel="stylesheet" href="/island.css">
+  <link rel="stylesheet" href="/surfaces.css">
   <script type="module" src="/app.js"></script>
 </head>
 <body>
   <a class="skip-link" href="#main">跳到主要内容</a>
   <div id="app"><div class="loading-screen">循练 · 正在准备你的空间…</div></div>
   <dialog id="dialog" aria-labelledby="dialog-title"></dialog>
-  <div id="toast" role="status" aria-live="polite"></div>
+  <div id="announcement" role="status" aria-live="polite" aria-atomic="true"></div>
+  <section id="island" hidden>
+    <div class="island-panel">
+      <button type="button" class="island-toggle" aria-controls="island-body" aria-expanded="false">
+        <span class="island-mark"></span><strong></strong>
+        <svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg>
+      </button>
+      <div class="island-body" id="island-body" hidden>
+        <p></p>
+        <button type="button" class="island-dismiss"></button>
+        <button type="button" class="island-action"></button>
+      </div>
+    </div>
+  </section>
 </body>
 </html>

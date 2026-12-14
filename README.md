@@ -12,6 +12,7 @@
 <p align="center">
   <a href="#快速开始">快速开始</a> ·
   <a href="#训练进步与个人纪录">个人纪录</a> ·
+  <a href="#外观与交互">界面交互</a> ·
   <a href="#手机体验">手机体验</a> ·
   <a href="#训练日历">训练日历</a> ·
   <a href="#常用动作">常用动作</a> ·
@@ -102,6 +103,25 @@ npm start
 
 ## 外观与交互
 
+侧栏每个入口都附有一句用途说明。打开示例空间，点击右上角的铃铛即可试用顶部通知。点通知标题展开或收起，鼠标悬停和键盘聚焦会暂停计时。展开后可前往对应页面，也可以关闭通知。
+
+![示例账户点击铃铛后展开的身体指标提醒与两行侧栏](docs/images/island.png)
+
+- 保存记录、收藏动作和刷新个人纪录会在同一个位置反馈。新提示打断等待状态时，关闭提示可回到尚未完成的任务。
+- AI 问答、周报、训练计划跟随实际请求显示加载和完成状态。隐藏通知不会取消请求。错误会保留到处理或关闭，返回核对不会自动重发数据。
+- 表单和授权仍在原生弹窗中完成。弹窗打开时通知暂时隐藏，关闭弹窗后恢复。
+
+<details>
+<summary>个人纪录通知、密码提示与手机侧栏 · Interaction gallery</summary>
+
+![虚构训练数据触发的重量纪录提示，可以打开对应动作](docs/images/pr-notice.png)
+
+![注册弹窗中的密码规则和切换密码可见性的玻璃气泡](docs/images/tooltip.png)
+
+<img src="docs/images/menu.png" width="310" alt="手机侧栏中的功能说明和试用额度">
+
+</details>
+
 将鼠标移到图标按钮上，或用 Tab 键聚焦，即可查看简短提示。按 Esc 先收起提示，当前弹窗保持打开。密码规则等必读信息直接显示在表单里。
 
 顶栏的月亮或太阳按钮可以切换深浅模式。「个人设置 → 外观」还可以切回跟随系统。偏好保存在当前浏览器，切换外观不会刷新页面。悬停、轻触或用键盘聚焦图表上的测量点即可查看数值。网站和系统任一处开启「减少动态效果」都会关闭过渡动画。
@@ -165,6 +185,14 @@ AI 可能误读份量、遗漏事实或引用不准确。请对照原始记录�
 | Cloudflare | 浏览器 → 可选 [Pages 入口](pages-entry/public/_worker.js) → [Worker](worker.mjs) | SQLite Durable Object |
 
 云端试用版使用单个 Durable Object。数据按用户隔离，尚未验证大规模并发。备份和恢复方式随部署环境变化。参见 [Cloudflare 部署](docs/deployment/cloudflare.md) 或 [VPS 部署](docs/deployment/vps.md)。
+
+### 界面实现
+
+[通知模块](public/island.js) 维护单一展示位置和独立任务标识。[动效模块](public/motion.js) 用阻尼弹簧驱动尺寸和圆角，稳定后停止逐帧计算，使用 Web Animations API 处理原生弹窗的进出。系统或站内启用减少动态效果时直接显示最终状态。
+
+[玻璃样式](public/surfaces.css) 按层级区分卡片、导航与弹窗。在满足条件的 Chromium 环境中，[静态边缘位移图](public/lens.js) 只作用于背景，文字与图标保持清晰。其他环境保留磨砂效果。浏览器不支持背景模糊或要求降低透明度时使用实色表面。
+
+交互研究参考了 [Islandcn](https://github.com/opencoredev/islandcn) 的紧凑与展开状态、[Physics Toast](https://github.com/vorojar/Physics-Toast) 的任务衔接和 [LiquidGlass UI](https://github.com/hwyuanzi/LiquidGlass-UI) 的边缘高光与降级设计。循练以原生模块独立实现，未引入这些项目的代码、资源或运行时依赖。
 
 ## 开发与验证
 
