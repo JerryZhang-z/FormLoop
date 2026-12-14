@@ -28,3 +28,23 @@ export function selectContext(entries, today) {
   }
   return { since, today, recentRecords, bodyMeasurements, contextTruncated };
 }
+
+// Freeze the exact values shown at render time, including edits that do not change counts.
+export function chatSnapshot({ entries, goal, messages }, today) {
+  return {
+    records: selectContext(entries, today),
+    goal,
+    history: messages.slice(-8).map(({ role, content }) => ({ role, content: content.slice(0, 2000) }))
+  };
+}
+
+export function previewText(snapshot, owner, provider) {
+  return JSON.stringify([owner, provider, snapshot]);
+}
+
+// Only the fingerprint crosses the wire, not another copy of the health records.
+export async function previewId(snapshot, owner, provider) {
+  const bytes = new TextEncoder().encode(previewText(snapshot, owner, provider));
+  const hash = await crypto.subtle.digest('SHA-256', bytes);
+  return Array.from(new Uint8Array(hash), byte => byte.toString(16).padStart(2, '0')).join('');
+}

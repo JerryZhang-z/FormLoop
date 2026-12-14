@@ -5,6 +5,7 @@ import { exerciseKey, exerciseTemplate } from './exercise.js';
 import { weekSnapshot, reportTitle } from './week.js';
 import { weeklyEntry, weeklyPreview } from './weekly-view.js';
 import { t, language, locale, setLanguage, initLanguage, responseText, countLabel } from './i18n.js';
+import { chatSnapshot, previewId } from './ai-context.js';
 import { coachCard, coachView } from './coach.js';
 import { dailyMessage } from './daily-message.js';
 
@@ -269,6 +270,11 @@ function fillSamples() {
 async function loadState() {
   const owner = state.user;
   const data = await api('/api/state');
+  if (owner === state.user && data.ownerId !== owner?.id) {
+    demoData();
+    render();
+    throw Error(t('登录账户已切换，请刷新页面。'));
+  }
   if (owner === state.user) Object.assign(state, data, { favorites: data.favorites ?? [], demo: false });
 }
 function latestBody() {
@@ -610,10 +616,12 @@ function trendTableRows() {
   }
   return rows.join('') || `<tr><td colspan="3">${t('这一时段还没有数据。')}</td></tr>`;
 }
+let chatPreview;
 function aiPage() {
+  chatPreview = chatSnapshot(state, today());
   return (
     pageHead(t('AI 健身助手'), t('结合你的记录，聊聊下一步怎么练、怎么吃、怎么休息。')) +
-    coachView(state, { today: today(), esc, icon })
+    coachView(state, { snapshot: chatPreview, esc, icon })
   );
 }
 function scrollChat() {
@@ -877,7 +885,6 @@ document.addEventListener('click', async (event) => {
   if (button.dataset.action === 'language') {
     const search = $('#admin-search')?.value;
     const chatPosition = $('#chat-body')?.scrollTop;
-    const consent = $('input[name="aiConsent"]')?.checked;
     setLanguage(language === 'zh' ? 'en' : 'zh');
     if (state.demo) {
       // Rebuild the fictional entries in this language without resetting navigation or a draft.
@@ -889,7 +896,6 @@ document.addEventListener('click', async (event) => {
       $('#admin-rows').innerHTML = adminRows(search);
     }
     if (chatPosition) $('#chat-body').scrollTop = chatPosition;
-    if (consent && $('input[name="aiConsent"]')) $('input[name="aiConsent"]').checked = true;
     $('[data-action="language"]').focus({ preventScroll: true });
     return;
   }
@@ -1241,7 +1247,7 @@ document.addEventListener('submit', async (event) => {
       if (state.busy) return;
       if (!state.config.aiConfigured) throw Error(t('AI 暂未启用，问题未发送。'));
       if (data.aiConsent !== 'on') throw Error(t('请先确认本次 AI 分析的数据发送。'));
-      const snapshot = weekly ? previewSnapshot : null;
+      const snapshot = weekly ? previewSnapshot : chatPreview;
       if (weekly && !snapshot) return;
       const question = weekly ? reportTitle(snapshot, language) : data.question.trim();
       if (!question) return;
@@ -1256,7 +1262,10 @@ document.addEventListener('submit', async (event) => {
       render();
       scrollChat();
       try {
-        const payload = weekly ? { report: 'weekly', snapshot } : { question };
+        const payload = weekly
+          ? { report: 'weekly', snapshot }
+          : { question, previewId: await previewId(snapshot, owner.id, state.config.aiProviderName) };
+        if (state.user !== owner) return;
         const result = await api('/api/ai/chat', 'POST', { ...payload, aiConsent: true, language });
         if (state.user !== owner) return;
         state.usage = result.usage;
@@ -1268,7 +1277,10 @@ document.addEventListener('submit', async (event) => {
         if (state.user !== owner) return;
         if (!weekly) state.draft = question;
         if (weekly && state.page === 'ai') state.page = 'trends';
-        if (weekly && e.status === 409) {
+        if (e.status === 409) {
+          const config = await api('/api/config');
+          if (state.user !== owner) return;
+          state.config = config;
           await loadState();
           if (state.user !== owner) return;
         }

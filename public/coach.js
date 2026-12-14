@@ -1,5 +1,5 @@
 import { t, language } from './i18n.js';
-import { selectContext } from './ai-context.js';
+import { chatSnapshot } from './ai-context.js';
 
 function suggestions() {
   return [
@@ -28,15 +28,42 @@ function welcome(esc, icon) {
   </div>`;
 }
 
-function preview(state, today, esc) {
-  const { recentRecords, bodyMeasurements, contextTruncated } = selectContext(state.entries, today);
+function dataDetails({ goal, records, history }, esc) {
+  const labels = {
+    mode: '目标', targetWeight: '目标体重 (kg)', targetWaist: '目标腰围 (cm)', weeklyTraining: '每周训练次数',
+    sleepHours: '睡眠目标 (h)', protein: '蛋白质 (g)', calories: '热量 (kcal)', note: '备注',
+    type: '运动类型', name: '动作', part: '部位', time: '时间', weight: '重量 (kg)', duration: '时长',
+    intensity: '主观强度', meal: '餐次', food: '食物', portion: '份量', source: '来源',
+    supplement: '补剂', supplementProtein: '补剂蛋白质 (g)', start: '入睡 (UTC)', end: '起床 (UTC)',
+    quality: '睡眠质量', fatigue: '疲劳', soreness: '酸痛', pain: '疼痛', height: '身高 (cm)',
+    bodyFat: '体脂率 (%)', waist: '腰围 (cm)', heartRate: '静息心率', hip: '臀围 (cm)',
+    chest: '胸围 (cm)', thigh: '大腿围 (cm)', arm: '上臂围 (cm)'
+  };
+  const kinds = { training: t('运动'), nutrition: t('饮食'), sleep: t('睡眠'), recovery: t('恢复'), body: t('身体指标') };
+  const describe = (data, kind) => Object.entries(data)
+    .filter(([, value]) => value != null && value !== '')
+    .map(([key, value]) => {
+      const unit = key === 'duration' ? (kind === 'sleep' ? ' h' : ' min') : '';
+      return esc(t(labels[key] || key)) + ' ' + esc(value) + unit;
+    }).join(' · ');
+  const section = (title, content) => `<div><strong>${title}</strong><p>${content}</p></div>`;
+  return [
+    section(t('当前目标'), describe(goal) || t('未设置')),
+    ...[...records.recentRecords, ...records.bodyMeasurements].map(({ date, kind, data }) =>
+      section(esc(date) + ' · ' + kinds[kind], describe(data, kind))),
+    ...history.map(message => section(message.role === 'user' ? t('你') : t('循练 AI'), esc(message.content)))
+  ].join('');
+}
+
+function preview(state, snapshot, esc) {
+  const { recentRecords, bodyMeasurements, contextTruncated } = snapshot.records;
   const count = (kind) => recentRecords.filter((r) => r.kind === kind).length;
   const rows = [
     [t('当前目标'), t(state.goal.mode) || t('未设置')],
     [t('身体测量'), bodyMeasurements.length + (language === 'zh' ? ' 条' : '')],
     [t('运动 / 饮食'), count('training') + ' / ' + count('nutrition') + (language === 'zh' ? ' 条' : '')],
     [t('睡眠 / 恢复'), count('sleep') + ' / ' + count('recovery') + (language === 'zh' ? ' 条' : '')],
-    [t('近期对话'), Math.min(8, state.messages.length) + (language === 'zh' ? ' 条' : '')]
+    [t('近期对话'), snapshot.history.length + (language === 'zh' ? ' 条' : '')]
   ];
   return `<article class="card">
     <h3>${state.demo ? t('分析范围示例') : t('本次预计参考')}</h3>
@@ -48,10 +75,14 @@ function preview(state, today, esc) {
       .join('')}
     <p>${t('日常记录取近 30 天，身体测量另取最近 6 次。')}${contextTruncated ? t('记录较多，已优先选取较新的内容。') : ''}${t('对话最多取最近 8 条。')}</p>
     <p>${state.demo ? t('示例数据不会发送给 AI。') : t('记录包含备注。请避免填写姓名、联系方式等隐私信息。')}</p>
+    ${state.demo ? '' : `<details class="chat-preview">
+      <summary>${t('查看发送明细')}</summary>
+      <div class="shared-data" tabindex="0">${dataDetails(snapshot, esc)}</div>
+    </details>`}
   </article>`;
 }
 
-export function coachView(state, { today, esc, icon }) {
+export function coachView(state, { today, snapshot = chatSnapshot(state, today), esc, icon }) {
   const { demo, config, busy, usage } = state;
   const messages = busy
     ? [...state.messages, { role: 'user', content: state.pendingQuestion }]
@@ -109,7 +140,7 @@ export function coachView(state, { today, esc, icon }) {
       </form>
     </article>
     <aside class="chat-side">
-      ${preview(state, today, esc)}
+      ${preview(state, snapshot, esc)}
       <article class="card">
         <h3>${t('参考资料')}</h3>
         <p>${t('大致份量只能用于估算。AI 建议无法替代诊断，如有疼痛或异常症状，请寻求专业评估。')}</p>

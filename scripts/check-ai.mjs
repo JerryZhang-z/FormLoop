@@ -1,3 +1,4 @@
+import { chatSnapshot, previewId } from '../public/ai-context.js';
 // Explicit paid, live check. Uses synthetic accounts in a disposable database.
 import assert from 'node:assert/strict';
 import { spawn } from 'node:child_process';
@@ -43,7 +44,8 @@ try {
     const before = (await request('/api/state')).data;
     console.log('正在真实测试：' + name);
     const start = Date.now();
-    const result = (await request('/api/ai/chat', 'POST', { question, aiConsent: true })).data;
+    const id = await previewId(chatSnapshot(before, date), before.ownerId, process.env.AI_PROVIDER_NAME || '尚未填写');
+    const result = (await request('/api/ai/chat', 'POST', { question, aiConsent: true, previewId: id })).data;
     const after = (await request('/api/state')).data;
     assert.equal(after.messages.length, 2);
     assert.equal(after.usage.used, 1);

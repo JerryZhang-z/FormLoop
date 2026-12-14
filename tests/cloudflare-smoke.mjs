@@ -1,3 +1,4 @@
+import { chatSnapshot, previewId } from '../public/ai-context.js';
 import assert from 'node:assert/strict';
 import { spawn } from 'node:child_process';
 import { cp, mkdtemp, readFile, rm, writeFile } from 'node:fs/promises';
@@ -101,7 +102,10 @@ try {
   const login = await api('/api/auth/login', { method: 'POST', body: { email: 'one@example.test', password } });
   assert.equal(login.status, 200, JSON.stringify(login.data));
   assert.equal((await api('/api/state', { cookie: login.cookie.split(';')[0] })).data.entries.length, 1);
-  const chat = () => api('/api/ai/chat', { method: 'POST', cookie, body: { question: '如何安排训练？', aiConsent: true } });
+  const state = (await api('/api/state', { cookie })).data;
+  const day = new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Shanghai' }).format(new Date());
+  const id = await previewId(chatSnapshot(state, day), state.ownerId, config.vars.AI_PROVIDER_NAME);
+  const chat = () => api('/api/ai/chat', { method: 'POST', cookie, body: { question: '如何安排训练？', aiConsent: true, previewId: id } });
   const replies = await Promise.all([chat(), chat()]);
   assert.deepEqual(replies.map(r => r.status).sort(), [200, 429]);
   assert.equal(aiCalls, 1);

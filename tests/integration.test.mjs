@@ -1,3 +1,4 @@
+import { chatSnapshot, previewId } from '../public/ai-context.js';
 import { weekSnapshot } from '../public/week.js';
 import test from 'node:test';
 import assert from 'node:assert/strict';
@@ -146,20 +147,43 @@ test('模拟 AI 上游：失败不扣次、隐私上下文、并发额度', asyn
   const server = await launch(dir, { AI_API_KEY: 'test-only-no-external-secret', AI_BASE_URL: `http://127.0.0.1:${mock.address().port}`, AI_MONTHLY_LIMIT: '1' });
   t.after(async () => { await server.close(); await new Promise(r => mock.close(r)); await rm(dir, { recursive: true, force: true }); });
   const account = await register(server, 'ai-private@example.test');
+  const preview = async (cookie = account.cookie) => {
+    const state = (await request(server, '/api/state', 'GET', undefined, cookie)).data;
+    const config = (await request(server, '/api/config')).data;
+    return previewId(chatSnapshot(state, testDate), state.ownerId, config.aiProviderName);
+  };
+  await t.test('普通问答拒绝缺失、跨账户和已变化的预览，不请求模型或占用额度', async () => {
+    const { cookie } = await register(server, 'changed@example.test');
+    const send = id => request(server, '/api/ai/chat', 'POST', { question: '恢复建议', aiConsent: true, previewId: id }, cookie);
+    assert.equal((await send()).status, 409);
+    assert.equal((await send(await preview())).status, 409);
+    const body = weight => ({ kind: 'body', date: testDate, data: { height: 180, weight } });
+    const entry = await request(server, '/api/entries', 'POST', body(71), cookie);
+    const old = await preview(cookie);
+    await request(server, '/api/entries/' + entry.data.id, 'PUT', body(72), cookie);
+    assert.equal((await send(old)).status, 409);
+    const beforeGoal = await preview(cookie);
+    await request(server, '/api/goal', 'PUT', { mode: '增肌', weeklyTraining: 3, sleepHours: 8 }, cookie);
+    assert.equal((await send(beforeGoal)).status, 409);
+    assert.equal(lastRequest, undefined);
+    assert.equal((await request(server, '/api/state', 'GET', undefined, cookie)).data.usage.used, 0);
+  });
   await t.test('未经本次同意不发送；上游失败不扣次', async () => {
     assert.equal((await request(server, '/api/ai/chat', 'POST', { question: '恢复建议', aiConsent: false }, account.cookie)).status, 400); assert.equal(lastRequest, undefined);
-    assert.equal((await request(server, '/api/ai/chat', 'POST', { question: '恢复建议', aiConsent: true }, account.cookie)).status, 502);
+    assert.equal((await request(server, '/api/ai/chat', 'POST', { question: '恢复建议', aiConsent: true, previewId: await preview() }, account.cookie)).status, 502);
     const result = (await request(server, '/api/state', 'GET', undefined, account.cookie)).data; assert.equal(result.usage.used, 0); assert.equal(result.messages.length, 0);
   });
   await t.test('只发相关上下文，不发送邮箱，两个并发请求最多成功一次', async () => {
     fail = false;
     await request(server, '/api/entries', 'POST', { kind: 'body', date: testDate, data: { height: 180, weight: 78 } }, account.cookie);
-    const results = await Promise.all([1, 2].map(() => request(server, '/api/ai/chat', 'POST', { question: '今天该喝多少蛋白粉？', aiConsent: true, language: 'en' }, account.cookie)));
+    const id = await preview();
+    const results = await Promise.all([1, 2].map(() => request(server, '/api/ai/chat', 'POST', { question: '今天该喝多少蛋白粉？', aiConsent: true, previewId: id, language: 'en' }, account.cookie)));
     assert.deepEqual(results.map(r => r.status).sort(), [200, 429]);
     assert.match(lastRequest.messages[0].content, /Reply in concise, natural English/);
     const raw = JSON.stringify(lastRequest); assert.ok(raw.includes('78')); assert.ok(!raw.includes('ai-private@example.test')); assert.ok(!raw.includes(password));
     const result = (await request(server, '/api/state', 'GET', undefined, account.cookie)).data; assert.equal(result.usage.used, 1); assert.equal(result.usage.remaining, 0); assert.deepEqual(result.messages.map(m => m.role), ['user', 'assistant']);
     assert.deepEqual(results.find(response => response.status === 200).data.messages, result.messages);
+    assert.equal((await request(server, '/api/ai/chat', 'POST', { question: '继续', aiConsent: true, previewId: id }, account.cookie)).status, 409);
   });
   await t.test('近七天报告仅发送确认后的汇总，空白、过期及失败请求不扣次，成功扣一次', async () => {
     const { cookie } = await register(server, 'weekly@example.test');

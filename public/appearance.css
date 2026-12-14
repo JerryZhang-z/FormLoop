@@ -239,3 +239,18 @@ html[data-motion=reduced] :is(button:active,button:hover,.stat-card:hover) { tra
   html:lang(en) #record-form[data-kind=training] .field-grid { grid-template-columns: 1fr; }
   html:lang(en) #record-form[data-kind=training] .field { min-width: 0; }
 }
+
+.chat-preview { margin-top: 12px; font-size: 12px; }
+.chat-preview summary { cursor: pointer; color: var(--green-dark); font-weight: 600; }
+.chat-preview .shared-data {
+  margin-top: 10px;
+  max-height: 270px;
+  padding: 12px;
+  overflow: auto;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  background: var(--line);
+  border-radius: 12px;
+}
+
+.chat-preview .shared-data p { margin: 3px 0 12px; color: var(--ink); }
