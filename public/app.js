@@ -1,3 +1,6 @@
+import { initMobile, installPanel, installApp, mobileNav } from './mobile.js';
+import { progressView } from './progress-view.js';
+import { newRecord } from './progress.js';
 import { calendarView, bindCalendar } from './calendar-view.js';
 import { moveDay } from './calendar.js';
 import { enableChartDetails } from './chart-interactions.js';
@@ -12,6 +15,7 @@ import { coachCard, coachView } from './coach.js';
 import { dailyMessage } from './daily-message.js';
 
 initLanguage();
+initMobile();
 const $ = (selector, node = document) => node.querySelector(selector);
 const app = $('#app'),
   dialog = $('#dialog');
@@ -22,6 +26,7 @@ const esc = (v) =>
     (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]
   );
 const paths = {
+  trophy: '<path d="M7 4h10v5a5 5 0 0 1-10 0zM7 6H3v1a5 5 0 0 0 5 5m9-6h4v1a5 5 0 0 1-5 5M12 14v5m-4 1h8"/>',
   pulse: '<path d="M3 13h5l3-9 4 17 3-10h3"/>',
   home: '<rect x="3" y="3" width="7" height="7" rx="1.5"/><rect x="14" y="3" width="7" height="7" rx="1.5"/><rect x="3" y="14" width="7" height="7" rx="1.5"/><rect x="14" y="14" width="7" height="7" rx="1.5"/>',
   spark:
@@ -138,6 +143,8 @@ async function api(path, method = 'GET', data) {
     credentials: 'same-origin',
     headers: data === undefined ? {} : { 'Content-Type': 'application/json' },
     body: data === undefined ? undefined : JSON.stringify(data)
+  }).catch(() => {
+    throw Error(t('连接中断，操作结果尚未确认。请联网后先核对记录。'));
   });
   const type = response.headers.get('content-type') || '';
   if (!type.includes('application/json'))
@@ -174,6 +181,8 @@ function demoData() {
     draft: '',
     pendingQuestion: '',
     busy: false,
+    progressKey: null,
+    progressMetric: null,
     calendarDate: null,
     recordFilter: '',
     recordTab: 'all',
@@ -229,9 +238,9 @@ function fillSamples() {
     if ([0, 2, 4, 6].includes(i))
       add('training', date, {
         type: i === 4 ? '跑步' : '健身',
-        name: i === 6 ? t('腿部力量训练') : [t('上肢力量训练'), t('轻松跑'), t('全身力量训练')][i % 3],
+        name: i === 6 ? t('杠铃深蹲') : i === 4 ? t('轻松跑') : t('杠铃卧推'),
         part: i === 6 ? t('腿部') : t('全身'),
-        weight: i === 6 ? 40 : null,
+        weight: i === 6 ? 80 : i === 4 ? null : 52.5 + i * 1.25,
         duration: i === 6 ? 55 : 45,
         intensity: i === 6 ? 4 : 3,
         time: '16:30'
@@ -272,9 +281,13 @@ function fillSamples() {
       time: '08:30', duration: 20, intensity: 2
     });
     const run = n >= 4 && n % 3 === 0;
+    const squat = n % 2 === 0;
+    const basketball = n % 7 === 0;
+    const weight = (squat ? 75 : 50) - Math.floor(i / 38) * 2.5 + (n % 5 - 2) * 2.5;
     add('training', date, {
-      type: run ? '跑步' : '健身', name: run ? t('轻松跑') : t('全身力量训练'),
-      part: t('全身'), weight: null, time: '17:00',
+      type: basketball ? '篮球' : run ? '跑步' : '健身',
+      name: basketball ? t('半场篮球') : run ? t('轻松跑') : squat ? t('杠铃深蹲') : t('杠铃卧推'),
+      part: t('全身'), weight: basketball || run ? null : weight, time: '17:00',
       duration: 15 + (n * 7 % 18) * 5, intensity: 1 + n % 4
     });
   }
@@ -354,6 +367,7 @@ function render() {
     ai: t('AI 健身助手'),
     records: t('每日记录'),
     calendar: t('训练日历'),
+    progress: t('训练进步'),
     body: t('身体档案'),
     trends: t('数据趋势'),
     goals: t('我的目标'),
@@ -361,14 +375,14 @@ function render() {
     admin: t('管理后台')
   };
   const name = state.user?.name || t('体验用户');
-  app.innerHTML = `<div class="layout"><aside class="sidebar" aria-label="${t('主导航')}"><div class="brand"><div class="brand-mark">${icon('pulse')}</div><div><div class="brand-title">${t('循练')}</div><div class="brand-tag">FIND YOUR RHYTHM</div></div></div><div class="nav-caption">${t('我的健康空间')}</div><nav class="nav">${navItem('overview', t('今日概览'), 'home')}${navItem('ai', t('AI 健身助手'), 'spark', '<span class="new-pill">AI</span>')}${navItem('records', t('每日记录'), 'book')}${navItem('calendar', t('训练日历'), 'calendar')}${navItem('body', t('身体档案'), 'body')}${navItem('trends', t('数据趋势'), 'chart')}${navItem('goals', t('我的目标'), 'target')}</nav><div class="sidebar-bottom">${state.user?.role === 'admin' ? navItem('admin', t('管理后台'), 'shield') : ''}${navItem('settings', t('个人设置'), 'settings')}<div class="trial-card"><div class="eyebrow">${t('一点一滴，都是进步')}</div><p>${t('AI 试用额度')} <strong>${state.usage.remaining} / ${state.usage.limit}</strong></p><div class="trial-meter"><span style="width:${Math.max(0, Math.min(100, (state.usage.remaining / state.usage.limit) * 100))}%"></span></div><p style="margin-bottom:0">${t('每月重置 · 小范围免费试用')}</p></div><button class="profile-button" data-action="${state.user ? 'settings' : 'auth'}"><span class="avatar">${esc(name.slice(0, 1))}</span><div><div class="profile-name">${esc(name)}</div><div class="profile-sub">${state.demo ? t('登录，开启你的改变') : t('你的专属运动空间')}</div></div>${icon('chevron')}</button></div></aside><button class="nav-backdrop" data-action="menu" aria-label="${t('关闭导航')}"></button><div class="main-wrap"><header class="topbar"><div class="header-brand"><button class="icon-button mobile-toggle" data-action="menu" aria-label="${t('展开导航')}">${icon('menu')}</button><button class="header-home" data-page="overview" aria-label="${t('循练首页')}"><span class="brand-mark">${icon('pulse')}</span><span class="header-wordmark">${t('循练')}<small>FIND YOUR RHYTHM</small></span></button></div><div class="breadcrumb"><span class="breadcrumb-dot"></span><strong>${names[state.page]}</strong></div><div class="topbar-right"><span class="sync-label"><span class="status-dot"></span>${state.demo ? t('探索你的节奏') : t('记录已保存')}</span><span class="header-date">${icon('calendar')}<span data-live-date>${headerDate()}</span><span class="header-weekday">${new Intl.DateTimeFormat(locale(), { weekday: 'short', timeZone: 'Asia/Shanghai' }).format(new Date())}</span></span>${themeButton(icon)}<button class="icon-button notification-button" data-action="reminder" aria-label="${t('查看提醒')}">${icon('bell')}</button><button type="button" class="language-toggle" data-action="language"
+  app.innerHTML = `<div class="layout"><aside class="sidebar" aria-label="${t('主导航')}"><div class="brand"><div class="brand-mark">${icon('pulse')}</div><div><div class="brand-title">${t('循练')}</div><div class="brand-tag">FIND YOUR RHYTHM</div></div></div><div class="nav-caption">${t('我的健康空间')}</div><nav class="nav">${navItem('overview', t('今日概览'), 'home')}${navItem('ai', t('AI 健身助手'), 'spark', '<span class="new-pill">AI</span>')}${navItem('records', t('每日记录'), 'book')}${navItem('calendar', t('训练日历'), 'calendar')}${navItem('progress', t('训练进步'), 'trophy')}${navItem('body', t('身体档案'), 'body')}${navItem('trends', t('数据趋势'), 'chart')}${navItem('goals', t('我的目标'), 'target')}</nav><div class="sidebar-bottom">${state.user?.role === 'admin' ? navItem('admin', t('管理后台'), 'shield') : ''}${navItem('settings', t('个人设置'), 'settings')}<div class="trial-card"><div class="eyebrow">${t('一点一滴，都是进步')}</div><p>${t('AI 试用额度')} <strong>${state.usage.remaining} / ${state.usage.limit}</strong></p><div class="trial-meter"><span style="width:${Math.max(0, Math.min(100, (state.usage.remaining / state.usage.limit) * 100))}%"></span></div><p style="margin-bottom:0">${t('每月重置 · 小范围免费试用')}</p></div><button class="profile-button" data-action="${state.user ? 'settings' : 'auth'}"><span class="avatar">${esc(name.slice(0, 1))}</span><div><div class="profile-name">${esc(name)}</div><div class="profile-sub">${state.demo ? t('登录，开启你的改变') : t('你的专属运动空间')}</div></div>${icon('chevron')}</button></div></aside><button class="nav-backdrop" data-action="menu" aria-label="${t('关闭导航')}"></button><div class="main-wrap"><header class="topbar"><div class="header-brand"><button class="icon-button mobile-toggle" data-action="menu" aria-label="${t('展开导航')}">${icon('menu')}</button><button class="header-home" data-page="overview" aria-label="${t('循练首页')}"><span class="brand-mark">${icon('pulse')}</span><span class="header-wordmark">${t('循练')}<small>FIND YOUR RHYTHM</small></span></button></div><div class="breadcrumb"><span class="breadcrumb-dot"></span><strong>${names[state.page]}</strong></div><div class="topbar-right"><span class="sync-label"><span class="status-dot"></span>${state.demo ? t('探索你的节奏') : t('记录已保存')}</span><span class="header-date">${icon('calendar')}<span data-live-date>${headerDate()}</span><span class="header-weekday">${new Intl.DateTimeFormat(locale(), { weekday: 'short', timeZone: 'Asia/Shanghai' }).format(new Date())}</span></span>${themeButton(icon)}<button class="icon-button notification-button" data-action="reminder" aria-label="${t('查看提醒')}">${icon('bell')}</button><button type="button" class="language-toggle" data-action="language"
           lang="${language === 'zh' ? 'en' : 'zh-CN'}"
           title="${language === 'zh' ? 'Switch to English' : '切换至中文'}"
           aria-label="${language === 'zh' ? 'Switch to English' : '切换至中文'}">
           <svg class="icon" aria-hidden="true" viewBox="0 0 24 24">
             <circle cx="12" cy="12" r="9"/><ellipse cx="12" cy="12" rx="4" ry="9"/><path d="M3 12h18"/>
           </svg>${language === 'zh' ? 'EN' : '中'}
-        </button><button class="header-avatar" data-action="${state.user ? 'settings' : 'auth'}" aria-label="${state.user ? t('打开个人设置') : t('注册或登录')}">${esc(name.slice(0, 1))}</button></div></header><main class="content" id="main">${state.demo ? `<div class="demo-notice"><span>${iconInlineInfo()} ${t('示例数据 · 注册后开启个人空间')}</span><button class="text-button" data-action="auth">${t('注册 / 登录 →')}</button></div>` : ''}${pageContent()}<footer class="footer"><span>${t('循练 · 让进步有迹可循')}</span><div class="footer-links"><button class="text-button" data-action="privacy">${t('隐私与数据')}</button><button class="text-button" data-action="about">${t('关于循练')}</button><span>DESIGNED FOR YOUR RHYTHM</span></div></footer></main></div></div>`;
+        </button><button class="header-avatar" data-action="${state.user ? 'settings' : 'auth'}" aria-label="${state.user ? t('打开个人设置') : t('注册或登录')}">${esc(name.slice(0, 1))}</button></div></header><main class="content" id="main">${state.demo ? `<div class="demo-notice"><span>${iconInlineInfo()} ${t('示例数据 · 注册后开启个人空间')}</span><button class="text-button" data-action="auth">${t('注册 / 登录 →')}</button></div>` : ''}<div class="offline-notice" role="status">${t('当前离线，请联网后再保存。')}</div>${pageContent()}<footer class="footer"><span>${t('循练 · 让进步有迹可循')}</span><div class="footer-links"><button class="text-button" data-action="privacy">${t('隐私与数据')}</button><button class="text-button" data-action="about">${t('关于循练')}</button><span>DESIGNED FOR YOUR RHYTHM</span></div></footer></main></div>${mobileNav(state.page, icon)}</div>`;
   syncAppearance();
   bindCalendar(app);
 }
@@ -380,6 +394,8 @@ function pageContent() {
     {
       overview: overviewPage,
       records: recordsPage,
+      progress: () => pageHead(t('训练进步与个人纪录'), t('选择动作，回顾每一次个人纪录（PR）和最近的变化。'), addButton(t('记录运动'), 'training')) +
+        progressView(state, { today: today(), icon, esc }),
       calendar: () => pageHead(t('训练日历'), t('选一天查看或补记。绿色表示训练时长，蓝色表示休息日。')) +
         calendarView(state, { today: today(), icon, dateLabel, recordRows }),
       body: bodyPage,
@@ -677,7 +693,7 @@ function goalsPage() {
     )}</div><div class="notice">${t('营养目标由你填写，系统不会仅凭体重自动下达摄入要求。AI 提出的新计划需要你确认后，才会成为正式目标。')}</div><article class="card section-card"><h2>${t('目标调整历史')}</h2>${state.goalHistory.length ? `<div class="table-scroll"><table class="history-table"><thead><tr><th>${t('修改日期')}</th><th>${t('方向')}</th><th>${t('体重目标')}</th><th>${t('每周运动')}</th></tr></thead><tbody>${state.goalHistory.map((h) => `<tr><td>${esc(h.created_at.slice(0, 10))}</td><td>${esc(t(h.data.mode))}</td><td>${num(h.data.targetWeight)} kg</td><td>${countLabel(h.data.weeklyTraining, '次')}</td></tr>`).join('')}</tbody></table></div>` : `<p>${t('保存目标后，这里会记录每一次调整。')}</p>`}</article>`;
 }
 function settingsPage() {
-  return `${pageHead(t('个人设置'), t('你的空间，你的数据，也由你决定。'))}${appearancePanel(icon)}<div class="page-grid"><article class="card section-card"><h2>${t('账户与数据')}</h2><p>${state.user ? esc(state.user.email) : t('当前为示例体验，尚未登录。')}</p><div class="settings-list"><div class="setting-row"><div><strong>${esc(state.user?.name || t('体验用户'))}</strong><p>${state.user ? t('账户已登录 · 数据保存在当前服务器') : t('注册后即可拥有独立记录')}</p></div><button class="button secondary small" data-action="${state.user ? 'logout' : 'auth'}">${state.user ? t('退出登录') : t('注册 / 登录')}</button></div><div class="setting-row"><div><strong>${t('导出我的数据')}</strong><p>${t('下载身体记录、日常记录、目标和 AI 对话。')}</p></div><button class="button secondary small" data-action="export">${icon('download')}${t('导出')}</button></div><div class="setting-row"><div><strong>${t('修改密码')}</strong><p>${t('修改后会退出其他已登录会话。')}</p></div><button class="button secondary small" data-action="password">${t('修改')}</button></div><div class="setting-row"><div><strong>${t('删除账户与撤回同意')}</strong><p>${t('永久删除账户、记录和 AI 对话，无法恢复。')}</p></div><button class="button secondary small" data-action="delete-account">${t('删除')}</button></div></div></article><article class="card section-card"><h2>${t('AI 与试用')}</h2><p>${t('当前为邀请试用阶段，暂不收费。')}</p><div class="setting-row"><div><strong>${t('本月剩余额度')}</strong><p>${t('按北京时间每月重置；失败请求不扣额度。')}</p></div><strong>${state.usage.remaining} / ${state.usage.limit}</strong></div><div class="setting-row"><div><strong>${t('AI 服务状态')}</strong><p>${state.config.aiConfigured ? t('已配置服务接口') : t('等待开发者在服务器配置 API 密钥')}</p></div><span class="tag">${state.config.aiConfigured ? t('已连接配置') : t('未配置')}</span></div><div class="notice">${state.demo ? t('示例数据不属于真实账户；注册后不会复制这些示例。') : t('记录保存在当前服务器。换设备访问同一网址并登录后，才能使用同一份数据；各自启动本地程序不会同步。')}</div><button class="button ghost" data-action="privacy">${t('查看隐私与健康数据处理说明')} ${icon('arrow')}</button></article></div>`;
+  return `${pageHead(t('个人设置'), t('你的空间，你的数据，也由你决定。'))}${appearancePanel(icon)}${installPanel()}<div class="page-grid"><article class="card section-card"><h2>${t('账户与数据')}</h2><p>${state.user ? esc(state.user.email) : t('当前为示例体验，尚未登录。')}</p><div class="settings-list"><div class="setting-row"><div><strong>${esc(state.user?.name || t('体验用户'))}</strong><p>${state.user ? t('账户已登录 · 数据保存在当前服务器') : t('注册后即可拥有独立记录')}</p></div><button class="button secondary small" data-action="${state.user ? 'logout' : 'auth'}">${state.user ? t('退出登录') : t('注册 / 登录')}</button></div><div class="setting-row"><div><strong>${t('导出我的数据')}</strong><p>${t('下载身体记录、日常记录、目标和 AI 对话。')}</p></div><button class="button secondary small" data-action="export">${icon('download')}${t('导出')}</button></div><div class="setting-row"><div><strong>${t('修改密码')}</strong><p>${t('修改后会退出其他已登录会话。')}</p></div><button class="button secondary small" data-action="password">${t('修改')}</button></div><div class="setting-row"><div><strong>${t('删除账户与撤回同意')}</strong><p>${t('永久删除账户、记录和 AI 对话，无法恢复。')}</p></div><button class="button secondary small" data-action="delete-account">${t('删除')}</button></div></div></article><article class="card section-card"><h2>${t('AI 与试用')}</h2><p>${t('当前为邀请试用阶段，暂不收费。')}</p><div class="setting-row"><div><strong>${t('本月剩余额度')}</strong><p>${t('按北京时间每月重置；失败请求不扣额度。')}</p></div><strong>${state.usage.remaining} / ${state.usage.limit}</strong></div><div class="setting-row"><div><strong>${t('AI 服务状态')}</strong><p>${state.config.aiConfigured ? t('已配置服务接口') : t('等待开发者在服务器配置 API 密钥')}</p></div><span class="tag">${state.config.aiConfigured ? t('已连接配置') : t('未配置')}</span></div><div class="notice">${state.demo ? t('示例数据不属于真实账户；注册后不会复制这些示例。') : t('记录保存在当前服务器。换设备访问同一网址并登录后，才能使用同一份数据；各自启动本地程序不会同步。')}</div><button class="button ghost" data-action="privacy">${t('查看隐私与健康数据处理说明')} ${icon('arrow')}</button></article></div>`;
 }
 function adminPage() {
   if (state.user?.role !== 'admin')
@@ -916,10 +932,15 @@ document.addEventListener('click', async (event) => {
   if (button.dataset.action === 'language') {
     const search = $('#admin-search')?.value;
     const chatPosition = $('#chat-body')?.scrollTop;
+    const sampleId = state.demo && state.progressKey
+      ? state.entries.find(e => e.kind === 'training' && exerciseKey(e.data) === state.progressKey)?.id
+      : null;
     setLanguage(language === 'zh' ? 'en' : 'zh');
     if (state.demo) {
       // Rebuild the fictional entries in this language without resetting navigation or a draft.
       fillSamples();
+      const match = sampleId && state.entries.find(e => e.id === sampleId);
+      if (match) state.progressKey = exerciseKey(match.data);
     }
     render();
     if (search && $('#admin-search')) {
@@ -935,7 +956,19 @@ document.addEventListener('click', async (event) => {
     openModal(t('近 7 天报告'), weeklyPreview(previewSnapshot, state, esc));
     return;
   }
+  if (button.dataset.prKey || button.dataset.prMetric) {
+    const scroll = $('.pr-choices');
+    const position = [scroll.scrollLeft, scroll.scrollTop];
+    if (button.dataset.prKey) state.progressKey = button.dataset.prKey;
+    state.progressMetric = button.dataset.prMetric || null;
+    render();
+    $('.pr-choices').scrollTo(...position);
+    const focus = button.dataset.prKey ? '.pr-choices' : '.pr-toggle';
+    $(focus + ' [aria-pressed=true]').focus({ preventScroll: true });
+    return;
+  }
   if (button.dataset.page) {
+    if (button.dataset.prDate) state.calendarDate = button.dataset.prDate;
     if (button.dataset.suggestion && !state.draft && !state.busy) state.draft = button.dataset.suggestion;
     state.page = button.dataset.page;
     state.recordTab = 'all';
@@ -1012,6 +1045,10 @@ document.addEventListener('click', async (event) => {
       } finally {
         button.disabled = false;
       }
+      return;
+    }
+    if (action === 'install') {
+      await installApp(openModal);
       return;
     }
     if (action === 'favorite') {
@@ -1218,6 +1255,7 @@ document.addEventListener('submit', async (event) => {
       data.adult = data.adult === 'on';
       const result = await api('/api/auth/' + form.dataset.mode, 'POST', data);
       state.user = result.user;
+      state.progressKey = state.progressMetric = null;
       state.calendarDate = null;
       state.chartDays = 7;
       state.page = state.draft ? 'ai' : 'overview';
@@ -1246,7 +1284,7 @@ document.addEventListener('submit', async (event) => {
         data.start += ':00+08:00';
         data.end += ':00+08:00';
       }
-      await api('/api/entries' + (editEntry ? '/' + editEntry.id : ''), editEntry ? 'PUT' : 'POST', {
+      const saved = await api('/api/entries' + (editEntry ? '/' + editEntry.id : ''), editEntry ? 'PUT' : 'POST', {
         kind,
         date,
         saveFavorite,
@@ -1254,9 +1292,15 @@ document.addEventListener('submit', async (event) => {
       });
       await loadState();
       if (state.page === 'calendar') state.calendarDate = date;
+      if (state.page === 'progress' && kind === 'training') {
+        state.progressKey = exerciseKey(data);
+        state.progressMetric = Number(data.weight) > 0 ? 'weight' : 'duration';
+      }
       closeModal();
       render();
-      toast(saveFavorite ? t('记录和常用动作已保存。') : t('记录已保存。'));
+      const pr = !editEntry && kind === 'training' && newRecord(state.entries, saved.id, today());
+      if (pr) toast(pr === 'weight' ? t('运动已保存，刷新了重量纪录！') : t('运动已保存，刷新了时长纪录！'));
+      else toast(saveFavorite ? t('记录和常用动作已保存。') : t('记录已保存。'));
       editEntry = null;
     }
     if (form.id === 'goal-form') {
@@ -1399,7 +1443,7 @@ function refreshDailyGreeting() {
   const date = today();
   if (date === greetingDate) return;
   greetingDate = date;
-  if (state.page === 'calendar' && !dialog.open) {
+  if (['calendar', 'progress'].includes(state.page) && !dialog.open) {
     if (state.demo) fillSamples();
     render();
   }

@@ -1,0 +1,77 @@
+.progress-page {
+  --pr-gold: #efb744;
+  font-variant-numeric: tabular-nums;
+  font-size: 12px;
+  color: var(--muted);
+}
+.sidebar { overflow-y: auto; scrollbar-width: thin; }
+.sidebar > * { flex-shrink: 0; }
+.pr-layout, .pr-stats, .pr-measures { display: grid; gap: 18px; }
+.pr-stats, .pr-measures { grid-template-columns: repeat(3,minmax(0,1fr)); }
+.pr-layout { margin-top: 18px; grid-template-columns: minmax(240px, 1fr) minmax(0, 2.1fr); align-items: start; }
+.progress-page .card { padding: 22px; min-width: 0; }
+.progress-page h2, .progress-page h3 { margin: 0; font-size: 16px; color: var(--ink); overflow-wrap: anywhere; }
+.pr-head, .pr-stats span, .pr-measures span, .pr-choices button, .pr-axis { display: flex; gap: 8px; align-items: center; }
+.pr-head, .pr-choices button, .pr-axis { justify-content: space-between; }
+.pr-head { flex-wrap: wrap; }
+.pr-stats b, .pr-measures b { display: inline-block; margin-top: 7px; font-size: 25px; color: var(--ink); letter-spacing: -.6px; }
+.pr-stats .icon, .pr-measures .icon { width: 17px; height: 17px; color: var(--green); }
+.pr-list .pr-head { padding: 2px 2px 17px; }
+.pr-choices, .pr-log { overflow-y: auto; max-height: 500px; scrollbar-width: thin; padding: 3px; margin: -3px; }
+.pr-choices button, .pr-log button, .pr-toggle button {
+  background: transparent;
+  color: var(--ink);
+  border: none;
+  font-size: 13px;
+  text-align: left;
+}
+.pr-choices button { width: 100%; padding: 13px 12px; border-radius: 15px; }
+.pr-choices button + button { margin-top: 4px; }
+.pr-choices span { min-width: 0; }
+.pr-choices strong { display: block; overflow-wrap: anywhere; }
+.pr-choices small, .pr-head small, .pr-axis { font-size: 11px; color: var(--muted); }
+.pr-choices small { display: block; margin-top: 5px; }
+.pr-choices b { white-space: nowrap; color: var(--green-dark); }
+.pr-choices [aria-pressed=true], .pr-choices button:hover, .pr-log button:hover { background: var(--green-soft); }
+.pr-toggle { display: flex; background: var(--line); border-radius: 12px; padding: 3px; }
+.pr-toggle button { padding: 7px 13px; border-radius: 10px; font-size: 12px; }
+.pr-toggle button:disabled { opacity: .48; cursor: default; }
+.pr-toggle button[aria-pressed=true] { background: var(--surface); color: var(--green-dark); box-shadow: var(--glass-shadow); font-weight: 600; }
+.pr-measures { margin: 22px 0 14px; }
+.pr-measures .icon { color: #d99c32; }
+.pr-measures div:first-child b { color: var(--green-dark); }
+.pr-chart { color: var(--green); margin: 8px 0; }
+.pr-chart text { fill: var(--muted); font-size: 11px; }
+.pr-chart .chart-dot { cursor: pointer; }
+.pr-chart .chart-dot.pr-high { fill: var(--pr-gold); }
+.pr-chart .chart-dot.pr-high:focus { stroke-width: 3; }
+.pr-caption, .pr-note { line-height: 1.7; font-size: 12px; }
+.pr-note { margin: 18px 3px; }
+.pr-log-title { padding-top: 18px; margin: 18px 0 8px; border-top: 1px solid var(--line); }
+.pr-log { max-height: 230px; }
+.pr-log button { display: grid; grid-template-columns: 1fr auto auto auto; align-items: center; width: 100%; gap: 12px; padding: 12px 6px; border-radius: 10px; }
+.pr-log em { font-style: normal; font-weight: 600; background: #f6dfab; color: #704c13; padding: 3px 7px; border-radius: 12px; white-space: nowrap; }
+.pr-log .icon { width: 14px; height: 14px; }
+.pr-log span { font-size: 11px; color: var(--muted); }
+.progress-page .pr-empty { text-align: center; padding: 60px 10px; margin-top: 18px; }
+.pr-empty .icon { width: 42px; height: 42px; color: var(--green); margin-bottom: 14px; }
+@media(max-width: 1020px) {
+  .pr-layout { grid-template-columns: minmax(0,1fr); }
+  .pr-choices { display: flex; gap: 6px; overflow-x: auto; }
+  .pr-choices button { flex: 0 0 auto; max-width: 250px; border: 1px solid var(--line); }
+  .pr-choices button + button { margin: 0; }
+}
+@media(max-width: 640px) {
+  .pr-layout, .pr-measures, .pr-stats { gap: 9px; }
+  .progress-page .card { padding: 15px; }
+  .pr-stats .card { padding: 12px 9px; border-radius: 17px; }
+  .pr-stats span, .pr-measures span { gap: 4px; font-size: 11px; }
+  .pr-stats b, .pr-measures b { font-size: 20px; }
+  .pr-stats .icon { display: none; }
+  .pr-measures .icon { flex-shrink: 0; }
+  .pr-axis, .pr-caption { font-size: 10px; }
+  .pr-log button { padding: 12px 0; font-size: 12px; gap: 6px; }
+  .pr-chart text { font-size: 14px; }
+  .pr-head h2 { font-size: 15px; }
+  .pr-choices button { max-width: 205px; }
+}

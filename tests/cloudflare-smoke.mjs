@@ -74,6 +74,13 @@ try {
   }
   assert.equal((await fetch(base + '/')).status, 200);
   assert.equal((await api('/api/health')).status, 200);
+  const manifest = await fetch(base + '/manifest.webmanifest');
+  assert.match(manifest.headers.get('content-type'), /application\/(manifest\+)?json/);
+  assert.equal((await manifest.json()).display, 'standalone');
+  assert.match((await fetch(base + '/icon-512.png')).headers.get('content-type'), /image\/png/);
+  for (const script of ['/sw.js', '/progress-view.js', '/mobile.js']) {
+    assert.match((await fetch(base + script)).headers.get('content-type'), /javascript/);
+  }
   assert.equal((await api('/api/auth/email-code', { method: 'POST', origin: 'https://invalid.example', body: {} })).status, 403);
   const password = 'test-only-passphrase';
   async function register(email) {

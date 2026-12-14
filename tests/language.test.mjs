@@ -19,7 +19,7 @@ test('40 条寄语仅展示英文，轮换期间不重复', () => {
 });
 
 test('所有显式界面文案都提供英文翻译', async () => {
-  for (const file of ['app.js', 'coach.js', 'calendar-view.js', 'weekly-view.js', 'favorites.js', 'appearance.js', 'i18n.js']) {
+  for (const file of ['app.js', 'coach.js', 'calendar-view.js', 'progress-view.js', 'mobile.js', 'weekly-view.js', 'favorites.js', 'appearance.js', 'i18n.js']) {
     const source = await readFile(new URL('../public/' + file, import.meta.url), 'utf8');
     for (const [, key] of source.matchAll(/\bt\(['"]([^'"]+)['"]\)/gu)) {
       assert.ok(english[key]?.trim(), key);
