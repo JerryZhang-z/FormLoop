@@ -30,3 +30,13 @@ test('同日多次运动合并，排除未来、睡眠和休息日，跨年分�
   assert.equal(level(index.get('2025-01-03')), 'rest');
   assert.deepEqual([29,30,59,60,89,90].map(minutes => level({ minutes })), [1,2,2,3,3,4]);
 });
+
+test('已确认的跨年安排可预览和改期，未来不能提前记为完成或计入热力图', () => {
+  const date = '2027-01-02';
+  const active = { start: '2026-12-30', sessions: [{ date, minutes: 30, title: 'A', details: 'B' }], settings: { dates: [date] } };
+  const view = calendarView({ calendarDate: date, entries: [], restDays: [], plans: { active } },
+    { today: '2026-12-31', icon: String, dateLabel: String, esc: String });
+  assert.match(view, /data-session="move"/);
+  assert.match(view, /data-planned/);
+  assert.doesNotMatch(view, /data-action="(?:add|rest)"|data-session="done"|<b>30<\/b>/);
+});

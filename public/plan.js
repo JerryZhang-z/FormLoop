@@ -54,3 +54,21 @@ export function timingMismatch({ details, minutes }) {
   const count = moves.split('、').length;
   return count > 1 && count * Number(rounds) * (Number(work) + Number(rest)) !== Number(parts[2]) * 60;
 }
+
+// A session status is a planning decision, never evidence of a logged workout.
+export function movableDates(plan, date, today) {
+  const row = plan.sessions.find(item => item.date === date);
+  if (!row?.minutes || date < today || plan.statuses?.[date]) return [];
+  return weekDates(plan.start).filter(day => day >= today && !plan.settings.dates.includes(day));
+}
+
+export function adjustmentSnapshot(entries, plan, today) {
+  if (!plan) return null;
+  const schedule = plan.sessions.map(({ date, minutes }) => ({
+    date, minutes, status: minutes ? plan.statuses?.[date] || 'unmarked' : 'rest'
+  }));
+  const dates = schedule.filter(row => row.date >= today && row.status === 'unmarked').map(row => row.date);
+  if (!dates.length) return null;
+  const settings = preferences({ ...plan.settings, dates }, today);
+  return settings ? { ...planSnapshot(entries, settings, today), schedule } : null;
+}

@@ -1,3 +1,5 @@
+import { sessionCard } from './session-view.js';
+import { weekDates } from './plan.js';
 import { language, locale, t, countLabel } from './i18n.js';
 import { mondayOffset, moveMonth, trainingIndex, level, totals, yearDays } from './calendar.js';
 
@@ -31,14 +33,16 @@ function navigation(selected, today, annual, icon) {
   </div>`;
 }
 
-function dayButton(date, index, selected, today, annual) {
+function dayButton(date, index, selected, today, annual, planDays, sessions) {
   const day = index.get(date);
   const future = date > today;
-  const label = date + ' · ' + (future ? t('未来日期') : description(day));
+  const planned = sessions.has(date);
+  const label = date + ' · ' + (future ? t('未来日期') : description(day)) + (planned ? ' · ' + t('计划训练') : '');
   return `<button class="${annual ? 'heat-cell' : 'cal-day'}"
     data-day="${date}" data-level="${future ? 'future' : level(day)}"
     aria-label="${label}" aria-pressed="${selected === date}"
-    ${date === today ? 'aria-current="date"' : ''} ${future ? 'disabled' : ''}
+    ${date === today ? 'aria-current="date"' : ''} ${future && !planDays.includes(date) ? 'disabled' : ''}
+    ${planned && !annual ? 'data-planned' : ''}
     tabindex="${selected === date ? 0 : -1}">${annual ? '' : Number(date.slice(-2))}</button>`;
 }
 
@@ -50,7 +54,7 @@ function summary({ days, minutes, sessions }) {
   </div>`;
 }
 
-function annualCard(dates, index, selected, today, icon) {
+function annualCard(dates, index, selected, today, icon, planDays, sessions, last) {
   const offset = mondayOffset(dates[0]);
   const columns = Math.ceil((dates.length + offset) / 7);
   const labels = dates.map((date, i) => {
@@ -59,19 +63,19 @@ function annualCard(dates, index, selected, today, icon) {
     return `<span style="grid-column:${column}/span 3">${monthLabel(date, true)}</span>`;
   }).join('');
   return `<article class="card cal-year">
-    <div class="cal-head"><h2>${t('年度运动热力图')}</h2>${navigation(selected, today, true, icon)}</div>
+    <div class="cal-head"><h2>${t('年度运动热力图')}</h2>${navigation(selected, last, true, icon)}</div>
     ${summary(totals(index, selected.slice(0, 4)))}
     <div class="heat-wrap">
       <div class="heat-week">${weekdays().map((name, i) => `<span>${i % 2 ? '' : name}</span>`).join('')}</div>
       <div class="heat-scroll"><div class="heat-inner" style="--weeks:${columns}">
         <div class="heat-months">${labels}</div>
         <div class="heat-grid" role="group" aria-label="${t('年度运动热力图')}">
-          ${'<i></i>'.repeat(offset)}${dates.map(date => dayButton(date, index, selected, today, true)).join('')}
+          ${'<i></i>'.repeat(offset)}${dates.map(date => dayButton(date, index, selected, today, true, planDays, sessions)).join('')}
         </div>
       </div></div>
     </div>
     <div class="cal-foot">
-      <span class="heat-info">${selected} · ${description(index.get(selected))}</span>
+      <span class="heat-info">${selected} · ${selected > today ? t('未来日期') : description(index.get(selected))}</span>
       <div class="heat-legend">
         <span><i data-level="empty"></i>${t('未记运动')}</span>
         <span><i data-level="rest"></i>${t('休息日')}</span>
@@ -81,8 +85,13 @@ function annualCard(dates, index, selected, today, icon) {
   </article>`;
 }
 
-export function calendarView(state, { today, icon, dateLabel, recordRows }) {
-  const selected = state.calendarDate || today;
+export function calendarView(state, { today, icon, dateLabel, recordRows, esc }) {
+  const plan = state.plans?.active;
+  const planDays = plan ? weekDates(plan.start) : [];
+  const sessions = new Set(plan?.sessions.filter(row => row.minutes).map(row => row.date));
+  const last = planDays.at(-1) > today ? planDays.at(-1) : today;
+  const selected = state.calendarDate && state.calendarDate <= last ? state.calendarDate : today;
+  const future = selected > today;
   const dates = yearDays(selected.slice(0, 4));
   const month = selected.slice(0, 7);
   const current = dates.filter(date => date.startsWith(month));
@@ -90,27 +99,29 @@ export function calendarView(state, { today, icon, dateLabel, recordRows }) {
   const entries = state.entries.filter(entry => entry.date === selected);
   const day = index.get(selected);
   return `<section class="calendar">
-    ${annualCard(dates, index, selected, today, icon)}
+    ${annualCard(dates, index, selected, today, icon, planDays, sessions, last)}
     <div class="cal-columns">
       <article class="card cal-month">
-        <div class="cal-head">${navigation(selected, today, false, icon)}
+        <div class="cal-head">${navigation(selected, last, false, icon)}
           <button class="button ghost small" data-jump="${today}">${t('今天')}</button>
         </div>
         ${summary(totals(index, month))}
         <div class="cal-grid" role="group" aria-label="${monthLabel(selected)}">
           ${weekdays().map(name => `<span>${name}</span>`).join('')}
           ${'<i></i>'.repeat(mondayOffset(current[0]))}
-          ${current.map(date => dayButton(date, index, selected, today, false)).join('')}
+          ${current.map(date => dayButton(date, index, selected, today, false, planDays, sessions)).join('')}
         </div>
+        ${sessions.size ? `<div class="cal-legend">◆ ${t('计划训练')} · ${t('热力图仅统计实际记录')}</div>` : ''}
       </article>
       <article class="card cal-detail">
         <div class="cal-head"><h2 aria-live="polite">${dateLabel(selected)}</h2>
-          <button class="button small" data-action="add">${icon('plus')}${t('添加记录')}</button>
+          ${future ? '' : `<button class="button small" data-action="add">${icon('plus')}${t('添加记录')}</button>`}
         </div>
-        <div class="cal-status"><span>${description(day)}</span>
+        ${sessionCard(plan, selected, today, esc)}
+        ${future ? '' : `<div class="cal-status"><span>${description(day)}</span>
           ${day?.sessions ? '' : `<button class="text-button" data-action="rest" data-date="${selected}">${day?.rest ? t('取消休息标记') : t('标记为休息日')}</button>`}
-        </div>
-        ${entries.length ? recordRows(entries) : `<div class="cal-empty">${icon(day?.rest ? 'moon' : 'calendar')}<p>${day?.rest ? t('已标记休息，仍可补充其他记录。') : t('这一天还没有记录，可在这里补记。')}</p></div>`}
+        </div>`}
+        ${future ? '' : entries.length ? recordRows(entries) : `<div class="cal-empty">${icon(day?.rest ? 'moon' : 'calendar')}<p>${day?.rest ? t('已标记休息，仍可补充其他记录。') : t('这一天还没有记录，可在这里补记。')}</p></div>`}
       </article>
     </div>
   </section>`;

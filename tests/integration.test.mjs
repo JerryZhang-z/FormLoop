@@ -1,4 +1,4 @@
-import { planSnapshot } from '../public/plan.js';
+import { planSnapshot, adjustmentSnapshot, weekDates } from '../public/plan.js';
 import { chatSnapshot, previewId } from '../public/ai-context.js';
 import { weekSnapshot } from '../public/week.js';
 import test from 'node:test';
@@ -546,4 +546,159 @@ test('模型流被截断时不写入半条回答、不扣次，重新确认后�
   assert.equal((await send()).at(-1).result.answer, '示例');
   assert.equal((await state()).messages.length, 2);
   assert.equal((await state()).usage.used, 1);
+});
+
+async function withCoach(t, respond) {
+  const dir = await mkdtemp(resolve(tmpdir(), 'xunlian-coach-'));
+  const calls = [];
+  const mock = http.createServer(async (req, res) => {
+    let raw = '';
+    for await (const chunk of req) raw += chunk;
+    const { messages } = JSON.parse(raw);
+    calls.push(messages);
+    const content = await respond(messages.at(-1).content);
+    res.writeHead(200, { 'Content-Type': 'application/json' }).end(JSON.stringify({ choices: [{ message: { content } }] }));
+  });
+  mock.listen(0, '127.0.0.1');
+  await once(mock, 'listening');
+  const server = await launch(dir, {
+    AI_API_KEY: 'mock', AI_PROVIDER_NAME: 'Mock', AI_MONTHLY_LIMIT: '10',
+    AI_BASE_URL: 'http://127.0.0.1:' + mock.address().port
+  });
+  t.after(async () => {
+    await server.close();
+    await new Promise(r => mock.close(r));
+    await rm(dir, { recursive: true, force: true });
+  });
+  const { cookie } = await register(server, 'user@example.test');
+  const other = (await register(server, 'other@example.test')).cookie;
+  const api = (path, method, body, session = cookie) => request(server, path, method, body, session);
+  const read = async () => (await api('/api/state', 'GET')).data;
+  return { calls, api, read, other };
+}
+
+test('会话预览绑定账户与会话，删除后不恢复在途回答、不退回已用额度', async t => {
+  let removeDuringReply;
+  const { calls, api, read, other } = await withCoach(t, async question => {
+    if (question === 'pending') await removeDuringReply();
+    return 'reply ' + question;
+  });
+  const original = (await read()).threads[0].id;
+  const change = (method, id, title, cookie) => api('/api/threads', method, { id, title }, cookie);
+  const second = (await change('POST')).data.selected;
+  const fingerprint = async threadId => {
+    const data = await read();
+    return previewId(chatSnapshot({ ...data, threadId }, testDate), data.ownerId, 'Mock');
+  };
+  const send = async (threadId, question, token) => api('/api/ai/chat', 'POST', {
+    threadId, question, aiConsent: true, previewId: token ?? await fingerprint(threadId)
+  });
+  assert.equal((await change('PUT', second, 'changed', other)).status, 409);
+  assert.equal((await change('DELETE', second, '', other)).status, 409);
+  assert.equal((await send(second, 'wrong', await fingerprint(original))).status, 409);
+  assert.equal(calls.length, 0);
+  assert.equal((await change('PUT', second, 'private title')).status, 200);
+  assert.equal((await send(original, 'private A')).status, 200);
+  assert.equal((await send(second, 'B')).status, 200);
+  assert.equal((await send(second, 'continue')).status, 200);
+  assert.deepEqual(calls.at(-1).slice(1).map(m => m.content), ['B', 'reply B', 'continue']);
+  assert.doesNotMatch(JSON.stringify(calls.slice(1)), /private/);
+  const data = (await api('/api/export', 'GET')).data;
+  assert.equal(data.threads.find(item => item.id === second).title, 'private title');
+  assert.equal(data.messages.length, 6);
+  removeDuringReply = () => change('DELETE', second);
+  assert.equal((await send(second, 'pending')).status, 502);
+  const remaining = await read();
+  assert.equal(remaining.usage.used, 3);
+  assert.equal(remaining.messages.length, 2);
+  assert.equal(remaining.threads.length, 1);
+  assert.equal((await send(second, 'removed')).status, 409);
+  await change('DELETE', original);
+  assert.notEqual((await read()).threads[0].id, original);
+  assert.deepEqual((await read()).messages, []);
+});
+
+test('计划与日历联动，AI 只调整未标记日期，复核数据后才发送和应用', async t => {
+  let invalid = false;
+  const { calls, api, read, other } = await withCoach(t, question => {
+    const { settings, schedule } = JSON.parse(question);
+    const sessions = settings.dates.map(date => ({
+      date, title: schedule ? 'Revised' : 'Private workout', details: 'Private instructions', minutes: schedule ? 15 : 25
+    }));
+    if (invalid) sessions[0].date = testDate;
+    return JSON.stringify({ sessions });
+  });
+  const [, tomorrow, later] = weekDates(testDate);
+  const settings = { focus: '减脂', sport: '跑步', experience: '刚开始', equipment: '户外或球场', minutes: 30, dates: [testDate, later] };
+  const generate = async (data, aiConsent = true) => {
+    const active = data.plans.active;
+    const snapshot = active ? adjustmentSnapshot(data.entries, active, testDate) : planSnapshot(data.entries, settings, testDate);
+    return api('/api/ai/plan', 'POST', { settings, sourceId: active?.id, aiConsent,
+      previewId: await previewId(snapshot, data.ownerId, 'Mock') });
+  };
+  const accept = ({ active, draft }) => api('/api/plan', 'PUT',
+    { slot: 'draft', id: draft.id, activeId: active?.id ?? null, confirm: true, sessions: draft.sessions });
+  const action = (id, date, fields, cookie) => api('/api/plan/session', 'PUT', { id, date, ...fields }, cookie);
+  const first = (await accept((await generate(await read())).data.plans)).data.plans.active;
+  const done = { status: 'done' };
+  assert.equal((await action(first.id, testDate, done, other)).status, 409);
+  assert.equal((await action(first.id, later, done)).status, 409);
+  assert.equal((await action(first.id, testDate, { moveTo: later })).status, 409);
+  const moved = (await action(first.id, later, { moveTo: tomorrow })).data.plans.active;
+  assert.deepEqual(moved.settings.dates, [testDate, tomorrow]);
+  assert.equal((await action(first.id, testDate, done)).status, 409);
+  const skipped = (await action(moved.id, testDate, { status: 'skipped' })).data.plans.active;
+  const undone = (await action(skipped.id, testDate, { status: 'unmarked' })).data.plans.active;
+  const marked = (await action(undone.id, testDate, done)).data.plans.active;
+  const stale = await read();
+  assert.deepEqual(stale.entries, []);
+  await api('/api/entries', 'POST', { kind: 'training', date: testDate,
+    data: { type: '跑步', name: 'Private run', intensity: 3, duration: 33 } });
+  await api('/api/entries', 'POST', { kind: 'recovery', date: testDate,
+    data: { fatigue: 3, soreness: 2, pain: 'Private note' } });
+  assert.equal((await generate(stale)).status, 409);
+  assert.equal((await generate(await read(), false)).status, 400);
+  assert.equal(calls.length, 1);
+  invalid = true;
+  assert.equal((await generate(await read())).status, 502);
+  assert.equal((await read()).usage.used, 1);
+  invalid = false;
+  const preview = (await generate(await read())).data.plans;
+  assert.deepEqual(preview.active, marked);
+  const sent = JSON.parse(calls.at(-1).at(-1).content);
+  assert.deepEqual(sent.settings.dates, [tomorrow]);
+  assert.equal(sent.schedule[0].status, 'done');
+  assert.equal(sent.days.at(-1).exerciseMinutes, 33);
+  assert.equal(sent.days.at(-1).fatigue, 3);
+  assert.doesNotMatch(JSON.stringify(sent), /Private|example.test/);
+  const changed = (await accept(preview)).data.plans.active;
+  assert.deepEqual(changed.sessions[0], marked.sessions[0]);
+  assert.equal(changed.statuses[testDate], 'done');
+  assert.equal(changed.sessions[1].minutes, 15);
+  assert.equal((await read()).entries.length, 2);
+  const pending = (await generate(await read())).data.plans;
+  const newer = (await action(changed.id, testDate, { status: 'skipped' })).data.plans.active;
+  assert.equal((await accept({ ...pending, active: newer })).status, 409);
+  assert.deepEqual((await read()).plans.active, newer);
+});
+
+test('旧版数据库升级两次，原对话按账户保留且不会重复创建', async () => {
+  const { initializeStorage } = await import('../lib/storage.mjs');
+  const db = new DatabaseSync(':memory:');
+  try {
+    db.exec(`CREATE TABLE users(id TEXT PRIMARY KEY,created_at TEXT);
+      CREATE TABLE messages(id TEXT PRIMARY KEY,user_id TEXT,role TEXT,content TEXT,created_at TEXT);
+      INSERT INTO users VALUES ('a','2026-12-01'),('b','2026-12-01'),('c','2026-12-01');
+      INSERT INTO messages VALUES ('1','a','user','first','2026-12-01'),
+        ('2','b','user','second','2026-12-02'),('3','a','assistant','answer','2026-12-03');`);
+    initializeStorage(db);
+    const original = db.prepare('SELECT * FROM chat_threads ORDER BY user_id').all();
+    initializeStorage(db);
+    assert.deepEqual(db.prepare('SELECT * FROM chat_threads ORDER BY user_id').all(), original);
+    assert.equal(original.length, 3);
+    const rows = db.prepare('SELECT m.content,t.user_id FROM messages m JOIN chat_threads t ON t.id=m.thread_id ORDER BY m.id').all();
+    assert.deepEqual(rows.map(row => [row.content, row.user_id]), [['first','a'], ['second','b'], ['answer','a']]);
+  } finally {
+    db.close();
+  }
 });

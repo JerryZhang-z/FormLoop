@@ -1,5 +1,6 @@
 import * as outbox from './offline.js';
-import { readAnswer, formatAnswer } from './answer.js';
+import { askCoach } from './coach-request.js';
+import { readAnswer } from './answer.js';
 import { enhancePickers } from './picker.js';
 import { enableLens } from './lens.js';
 import { createIsland } from './island.js';
@@ -15,10 +16,11 @@ import { enableChartDetails } from './chart-interactions.js';
 import { themeButton, appearancePanel, setAppearance, syncAppearance } from './appearance.js';
 import { favoriteButton, favoriteChoices, favoriteShelf, fillTraining, saveOption } from './favorites.js';
 import { exerciseKey, exerciseTemplate } from './exercise.js';
-import { weekSnapshot, reportTitle } from './week.js';
+import { weekSnapshot } from './week.js';
 import { weeklyEntry, weeklyPreview } from './weekly-view.js';
 import { t, language, locale, setLanguage, initLanguage, responseText, countLabel } from './i18n.js';
-import { chatSnapshot, previewId } from './ai-context.js';
+import { createThreads, threadTranscript } from './threads.js';
+import { chatSnapshot } from './ai-context.js';
 import { coachCard, coachView } from './coach.js';
 import { dailyMessage } from './daily-message.js';
 
@@ -149,6 +151,9 @@ let editEntry = null,
   passwordFieldSequence = 0;
 const island = createIsland($('#island'), icon, dialog);
 const modal = modalMotion(dialog);
+const threads = createThreads(state, {
+  api, render, esc, openModal, closeModal, field, modalFooter, loadState, scrollChat, notifyError
+});
 const planner = createPlanner(state, {
   api, today, icon, esc, field, selectField, render, toast, island, openModal, closeModal, modalFooter, loadState
 });
@@ -239,6 +244,8 @@ function demoData() {
   pendingCount = 0;
   offlineOwner = null;
   planner.reset();
+  threads.reset();
+  chatPreview = previewSnapshot = null;
   island.clear();
   state.plans = { active: null, draft: null };
   Object.assign(state, {
@@ -385,7 +392,10 @@ async function loadState() {
     render();
     throw Error(t('登录账户已切换，请刷新页面。'));
   }
-  if (owner === state.user) Object.assign(state, data, { favorites: data.favorites ?? [], demo: false });
+  if (owner === state.user) {
+    Object.assign(state, data, { favorites: data.favorites ?? [], demo: false });
+    threads.sync();
+  }
 }
 function latestBody() {
   return [...state.entries]
@@ -497,7 +507,7 @@ function pageContent() {
       progress: () => pageHead(t('训练进步与个人纪录'), t('选择动作，回顾每一次个人纪录（PR）和最近的变化。'), addButton(t('记录运动'), 'training')) +
         progressView(state, { today: today(), icon, esc }),
       calendar: () => pageHead(t('训练日历'), t('选一天查看或补记。绿色表示训练时长，蓝色表示休息日。')) +
-        calendarView(state, { today: today(), icon, dateLabel, recordRows }),
+        calendarView(state, { today: today(), icon, dateLabel, recordRows, esc }),
       body: bodyPage,
       trends: trendsPage,
       ai: aiPage,
@@ -772,7 +782,7 @@ function aiPage() {
 }
 function scrollChat() {
   const chat = $('#chat-body');
-  if (chat && (state.messages.length || state.busy)) chat.scrollTop = chat.scrollHeight;
+  if (chat && chat.querySelector('.message')) chat.scrollTop = chat.scrollHeight;
 }
 function goalsPage() {
   const g = state.goal;
@@ -872,7 +882,7 @@ function openReset(useToken = false) {
     `<p class="modal-intro">${t('管理员核实身份后可提供一次性重置令牌，30 分钟内有效。')}</p><form id="reset-form">${field('token', t('一次性重置令牌'), 'text', '', 'required minlength="64" maxlength="64" autocomplete="off"')}${field('password', t('新密码'), 'password', '', 'required minlength="10" maxlength="128" autocomplete="new-password"')}${modalFooter(t('重置密码'))}</form>`
   );
 }
-function calendarDate() { return state.calendarDate || today(); }
+function calendarDate() { return state.calendarDate && state.calendarDate <= today() ? state.calendarDate : today(); }
 function recordChoices() {
   return `<div class="record-choice-grid">${Object.entries(
       kindNames()
@@ -1035,8 +1045,12 @@ async function toggleFavorite(button) {
 document.addEventListener('click', async (event) => {
   const button = event.target.closest('button, a[data-action]');
   if (!button || (dialog.dataset.closing && dialog.contains(button))) return;
-  if (button.dataset.planEdit || button.dataset.planRemove) {
-    planner.action(button);
+  if (button.dataset.thread) {
+    try { await threads.action(button); } catch (error) { notifyError(error.message); }
+    return;
+  }
+  if (button.dataset.planEdit || button.dataset.planRemove || button.dataset.planAdjust || button.dataset.session) {
+    try { await planner.action(button); } catch (error) { notifyError(error.message); }
     return;
   }
   if (button.dataset.action === 'language') {
@@ -1081,7 +1095,7 @@ document.addEventListener('click', async (event) => {
   }
   if (button.dataset.page) {
     planner.remember($('#plan-setup'));
-    if (button.dataset.prDate) state.calendarDate = button.dataset.prDate;
+    if (button.dataset.prDate || button.dataset.planDate) state.calendarDate = button.dataset.prDate || button.dataset.planDate;
     if (button.dataset.suggestion && !state.draft && !state.busy) state.draft = button.dataset.suggestion;
     state.page = button.dataset.page;
     state.recordTab = 'all';
@@ -1095,7 +1109,8 @@ document.addEventListener('click', async (event) => {
     render();
     $('#main')?.classList.add('page-arrive');
     if (state.page === 'ai') scrollChat();
-    if (button.dataset.suggestion) $('#chat-question')?.focus();
+    if (button.dataset.planDate) $('.cal-detail')?.scrollIntoView({ block: 'center' });
+    else if (button.dataset.suggestion) $('#chat-question')?.focus();
     else window.scrollTo({ top: 0, behavior: 'instant' });
     return;
   }
@@ -1369,7 +1384,7 @@ document.addEventListener('click', async (event) => {
               return `<p><strong>${esc(e.date)} · ${esc(d.title)}</strong><br>${esc(d.detail)}</p>`;
             })
             .join('') || `<p>${t('暂无记录。')}</p>`
-        }<h3>${t('完整身体测量与目标')}</h3><pre style="white-space:pre-wrap;overflow-wrap:anywhere;font-size:10px">${esc(JSON.stringify({ bodyMeasurements: data.entries.filter((e) => e.kind === 'body'), goal: data.goal, goalHistory: data.goalHistory }, null, 2))}</pre><h3>${t('AI 对话')}</h3>${data.messages.map((m) => `<p><strong>${m.role === 'user' ? t('用户') : 'AI'}</strong><br>${esc(m.content)}</p>`).join('') || `<p>${t('暂无对话。')}</p>`}<div class="notice">${t('只读查看。此次访问已记入审计记录。')}</div></div>`
+        }<h3>${t('完整身体测量与目标')}</h3><pre style="white-space:pre-wrap;overflow-wrap:anywhere;font-size:10px">${esc(JSON.stringify({ bodyMeasurements: data.entries.filter((e) => e.kind === 'body'), goal: data.goal, goalHistory: data.goalHistory }, null, 2))}</pre><h3>${t('AI 对话')}</h3>${threadTranscript(data, esc)}<div class="notice">${t('只读查看。此次访问已记入审计记录。')}</div></div>`
       );
     }
   } catch (e) {
@@ -1384,13 +1399,19 @@ document.addEventListener('change', (event) => {
   }
 });
 document.addEventListener('input', (event) => {
+  if (event.target.id === 'thread-search') threads.search(event.target.value);
   if (event.target.id === 'admin-search') $('#admin-rows').innerHTML = adminRows(event.target.value);
   if (event.target.id === 'chat-question') state.draft = event.target.value;
 });
 document.addEventListener('submit', async (event) => {
   const form = event.target;
   if (dialog.dataset.closing && dialog.contains(form)) return event.preventDefault();
-  if (form.matches('#plan-setup,#plan-preview,#plan-edit,#plan-remove')) {
+  if (form.id === 'thread-form') {
+    event.preventDefault();
+    try { await threads.submit(form); } catch (error) { notifyError(error.message); }
+    return;
+  }
+  if (form.matches('#plan-setup,#plan-preview,#plan-edit,#plan-remove,#plan-move')) {
     event.preventDefault();
     try { await planner.submit(form); } catch (error) { notifyError(error.message); }
     return;
@@ -1537,79 +1558,10 @@ document.addEventListener('submit', async (event) => {
     }
     if (form.id === 'chat-form' || form.id === 'weekly-form') {
       const weekly = form.id === 'weekly-form';
-      if (state.demo) {
-        openAuth('login');
-        return;
-      }
-      if (state.busy) return;
-      if (!state.config.aiConfigured) throw Error(t('AI 暂未启用，问题未发送。'));
-      if (data.aiConsent !== 'on') throw Error(t('请先确认本次 AI 分析的数据发送。'));
       const snapshot = weekly ? previewSnapshot : chatPreview;
-      if (weekly && !snapshot) return;
-      const question = weekly ? reportTitle(snapshot, language) : data.question.trim();
-      if (!question) return;
-      const owner = state.user;
-      state.busy = true;
-      if (weekly) {
-        closeModal();
-        state.page = 'ai';
-        window.scrollTo({ top: 0, behavior: 'instant' });
-      } else state.draft = '';
-      state.pendingQuestion = question;
-      state.partial = '';
-      render();
-      scrollChat();
-      const finish = island.start({ title: weekly ? '正在生成周报' : 'AI 正在回答', page: 'ai', link: '查看对话' });
-      try {
-        const payload = weekly
-          ? { report: 'weekly', snapshot }
-          : { question, previewId: await previewId(snapshot, owner.id, state.config.aiProviderName) };
-        if (state.user !== owner) return;
-        let painting = false;
-        const result = await api('/api/ai/chat', 'POST', { ...payload, aiConsent: true, language, stream: true }, text => {
-          if (state.user !== owner) return;
-          state.partial = text;
-          if (painting) return;
-          painting = true;
-          requestAnimationFrame(() => {
-            painting = false;
-            const box = $('#chat-body'), bubble = $('#partial-answer');
-            if (!bubble || !box || state.user !== owner || !state.busy) return;
-            const following = box.scrollHeight - box.clientHeight - box.scrollTop < 65;
-            bubble.innerHTML = formatAnswer(state.partial);
-            if (following) scrollChat();
-          });
-        });
-        if (state.user !== owner) return;
-        state.usage = result.usage;
-        finish({ kind: 'success', title: weekly ? '周报已生成' : 'AI 已回答', page: 'ai', link: '查看对话' });
-        for (const message of result.messages) {
-          if (!state.messages.some((m) => m.id === message.id)) state.messages.push(message);
-        }
-      } catch (e) {
-        if (state.user !== owner) return;
-        finish({ kind: 'error', title: weekly ? '周报未生成' : '回答未生成', detail: e.message,
-          page: weekly ? 'trends' : 'ai', link: '返回核对' });
-        if (!weekly) state.draft = question;
-        if (weekly && state.page === 'ai') state.page = 'trends';
-        if (e.status === 409) {
-          const config = await api('/api/config');
-          if (state.user !== owner) return;
-          state.config = config;
-          await loadState();
-          if (state.user !== owner) return;
-        }
-      } finally {
-        if (state.user === owner) {
-          state.pendingQuestion = '';
-          state.partial = '';
-          state.busy = false;
-          if (state.page === 'ai' || (weekly && state.page === 'trends')) {
-            render();
-            if (state.page === 'ai') scrollChat();
-          }
-        }
-      }
+      await askCoach(state, { weekly, snapshot, data }, {
+        api, openAuth, closeModal, threads, render, scrollChat, island, loadState
+      });
     }
   } catch (e) {
     if (error?.isConnected) error.textContent = e.message;

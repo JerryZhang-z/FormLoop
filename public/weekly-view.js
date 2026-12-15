@@ -49,7 +49,7 @@ export function weeklyPreview(snapshot, state, esc) {
         .join('')}</tbody>
     </table>
     <p>${t('空白用短横线表示。运动和睡眠按日累计，饮食仅统计记录条数。体重与疲劳取当天最后一次填写。')}</p>
-    <p>${t('周报仅发送上方汇总和目标方向，不发送原始记录、备注或对话历史。报告保存在 AI 对话中。')}</p>
+    <p>${t('周报仅发送上方汇总和目标方向，不发送原始记录、备注或对话历史。报告保存在当前 AI 对话中。')}</p>
     ${
       reason
         ? `<div class="notice">${reason}</div>`

@@ -57,3 +57,17 @@ test('提问草稿可恢复，渲染时不沿用之前的发送授权，访客�
   assert.doesNotMatch(view(), /name="aiConsent"/);
   assert.match(view(), /登录提问/);
 });
+
+test('历史检索匹配标题和正文，聊天页面与预览只显示当前会话', async () => {
+  const { conversations } = await import('../public/threads.js');
+  const state = {
+    demo: false, busy: false, draft: '', usage: { remaining: 1 }, config: { aiConfigured: true },
+    goal: {}, entries: [], threadId: 'b', threads: [{ id: 'a', title: 'Private' }, { id: 'b' }],
+    messages: [{ thread_id: 'a', role: 'user', content: 'Secret' }, { thread_id: 'b', role: 'user', content: 'Public' }]
+  };
+  assert.equal(conversations(state, 'private')[0].id, 'a');
+  assert.equal(conversations(state, 'SECRET')[0].id, 'a');
+  const view = coachView(state, { today: '2026-12-14', esc: String, icon: () => '' });
+  assert.match(view, /Public/);
+  assert.doesNotMatch(view, /Secret|Private/);
+});

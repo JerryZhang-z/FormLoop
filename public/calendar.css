@@ -128,3 +128,22 @@
   .cal-totals { gap: 8px; }
   .cal-totals span { display: grid; }
 }
+
+.cal-day[data-planned]::before {
+  content: '';
+  position: absolute;
+  top: 5px;
+  right: 12%;
+  width: 6px;
+  height: 6px;
+  transform: rotate(45deg);
+  background: var(--green-dark);
+  border-radius: 1px;
+}
+.cal-legend { margin-top: 14px; color: var(--green-dark); font-size: 12px; }
+.session-card { background: var(--green-soft); border-radius: 16px; padding: 16px; margin: 12px 0; overflow-wrap: anywhere; }
+.session-card h3 { font-size: 15px; margin: 10px 0 6px; }
+.session-card p { white-space: pre-line; font-size: 13px; margin: 6px 0; }
+.session-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 14px; margin-top: 12px; }
+.session-actions .text-button { font-size: 13px; color: var(--green-dark); }
+.heat-cell[data-level=future]:enabled { background: var(--line); }

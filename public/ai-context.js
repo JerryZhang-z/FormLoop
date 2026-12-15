@@ -30,11 +30,22 @@ export function selectContext(entries, today) {
 }
 
 // Freeze the exact values shown at render time, including edits that do not change counts.
-export function chatSnapshot({ entries, goal, messages }, today) {
+export function currentThread(state) {
+  return state.threadId ?? state.threads?.[0]?.id;
+}
+
+export function threadMessages(state) {
+  const id = currentThread(state);
+  return state.messages.filter(message => message.thread_id === id);
+}
+
+export function chatSnapshot(state, today) {
+  const { entries, goal } = state;
   return {
     records: selectContext(entries, today),
     goal,
-    history: messages.slice(-8).map(({ role, content }) => ({ role, content: content.slice(0, 2000) }))
+    threadId: currentThread(state),
+    history: threadMessages(state).slice(-8).map(({ role, content }) => ({ role, content: content.slice(0, 2000) }))
   };
 }
 

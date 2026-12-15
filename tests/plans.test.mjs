@@ -45,3 +45,17 @@ test('生成和编辑共用日程校验，不允许额外日期、缺项、超�
     assert.equal(validatedSessions(rows, settings), null);
   }
 });
+
+test('调整范围排除过去、休息、已跳过和已完成日期，保留实际睡眠', async () => {
+  const { adjustmentSnapshot } = await import('../public/plan.js');
+  const dates = weekDates(today);
+  const active = {
+    start: today, settings: { ...settings, dates },
+    sessions: dates.map((date, i) => ({ date, minutes: i === 3 ? 0 : 20 })),
+    statuses: { [dates[1]]: 'done', [dates[2]]: 'skipped' }
+  };
+  const result = adjustmentSnapshot([{ date: dates[2], kind: 'sleep', data: { duration: 7.25 } }], active, dates[2]);
+  assert.deepEqual(result.settings.dates, dates.slice(4));
+  assert.equal(result.days.at(-1).sleepHours, 7.25);
+  assert.equal(adjustmentSnapshot([], active, '2027-01-06'), null);
+});

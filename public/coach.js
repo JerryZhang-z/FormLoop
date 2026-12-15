@@ -1,6 +1,7 @@
 import { formatAnswer } from './answer.js';
 import { t, language } from './i18n.js';
-import { chatSnapshot } from './ai-context.js';
+import { threadBar } from './threads.js';
+import { chatSnapshot, threadMessages } from './ai-context.js';
 
 function suggestions() {
   return [
@@ -74,7 +75,7 @@ function preview(state, snapshot, esc) {
       <div class="context-item"><span>${label}</span><strong>${esc(value)}</strong></div>`
       )
       .join('')}
-    <p>${t('日常记录取近 30 天，身体测量另取最近 6 次。')}${contextTruncated ? t('记录较多，已优先选取较新的内容。') : ''}${t('对话最多取最近 8 条。')}</p>
+    <p>${t('日常记录取近 30 天，身体测量另取最近 6 次。')}${contextTruncated ? t('记录较多，已优先选取较新的内容。') : ''}${t('仅参考当前对话最近 8 条消息。')}</p>
     <p>${state.demo ? t('示例数据不会发送给 AI。') : t('记录包含备注。请避免填写姓名、联系方式等隐私信息。')}</p>
     ${state.demo ? '' : `<details class="chat-preview">
       <summary>${t('查看发送明细')}</summary>
@@ -85,9 +86,10 @@ function preview(state, snapshot, esc) {
 
 export function coachView(state, { today, snapshot = chatSnapshot(state, today), esc, icon }) {
   const { demo, config, busy, usage } = state;
+  const visible = threadMessages(state);
   const messages = busy
-    ? [...state.messages, { role: 'user', content: state.pendingQuestion }]
-    : state.messages;
+    ? [...visible, { role: 'user', content: state.pendingQuestion }]
+    : visible;
   const provider =
     config.aiProviderName && config.aiProviderName !== '尚未填写'
       ? esc(t(config.aiProviderName))
@@ -113,6 +115,7 @@ export function coachView(state, { today, snapshot = chatSnapshot(state, today),
         </div>
         <span class="tag">${status}</span>
       </div>
+      ${threadBar(state, esc, icon)}
       <div class="chat-body" id="chat-body" role="log" aria-label="${t('对话')}">
         ${
           messages.length

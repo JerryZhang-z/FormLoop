@@ -48,3 +48,19 @@
 }
 .plan-sports { display: flex; flex-wrap: wrap; gap: 5px; margin: 10px 0; }
 .plan-sports span { background: var(--green-soft); color: var(--green-dark); font-size: 11px; border-radius: 9px; padding: 4px 8px; }
+.plan-links { display: grid; justify-items: end; gap: 4px; }
+.plan-links button, .plan-session details { font-size: 12px; color: var(--green-dark); }
+.plan-session summary { cursor: pointer; margin-top: 6px; }
+.plan-session .tag { margin-inline-start: 6px; }
+.plan-adjust {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 10px;
+  padding: 16px;
+  background: var(--green-soft);
+  border-radius: 16px;
+  margin: 12px 0 20px;
+}
+.plan-adjust p { margin: 4px 0 0; }

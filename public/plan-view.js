@@ -1,5 +1,6 @@
 import { t, locale, language } from './i18n.js';
-import { timingMismatch, choices, planSnapshot, preferences, weekDates } from './plan.js';
+import { statusLabel } from './session-view.js';
+import { adjustmentSnapshot, movableDates, timingMismatch, choices, planSnapshot, preferences, weekDates } from './plan.js';
 import { previewId } from './ai-context.js';
 
 const dayLabel = date => new Intl.DateTimeFormat(locale(), { weekday: 'short', timeZone: 'UTC' }).format(new Date(date));
@@ -65,7 +66,11 @@ function preview(snapshot, state, esc) {
     <p>${s.dates.join(' · ')}</p>
     <h3>${t('近 7 天摘要')} · ${snapshot.days[0].date} – ${snapshot.days.at(-1).date}</h3>
     ${recent(snapshot.days)}
-    <p>${t('仅发送所选偏好、训练日期和上述七天摘要。不发送备注、疼痛原文、身体测量或对话。')}</p>
+    ${snapshot.schedule ? `<h3>${t('原计划与执行情况')}</h3>
+      <div class="plan-sports">${snapshot.schedule.map(row => `<span>${row.date} · ${minutes(row.minutes)} · ${statusLabel(row.status)}</span>`).join('')}</div>
+      <p>${t('发送上方偏好、可调整日期、七天摘要和原计划的日期、分钟数及标记。不发送标题、训练说明或对话。')}</p>
+      <p class="notice">${t('仅调整今天起未标记的训练。过去、完成、跳过和休息的安排保持原样。')}</p>`
+      : `<p>${t('仅发送所选偏好、训练日期和上述七天摘要。不发送备注、疼痛原文、身体测量或对话。')}</p>`}
     ${snapshot.days.at(-1).painReported && snapshot.days.at(-1).fatigue >= 4 ?
       `<p class="notice">${t('今天同时记录了高疲劳和疼痛描述。为了先核实情况，今天和明天选中的训练日将安排休息。')}</p>` : ''}
     <div class="form-error" role="alert"></div>
@@ -83,27 +88,44 @@ function timingNote(row) {
     : '';
 }
 
-function schedule(plan, slot, ui) {
+function schedule(plan, slot, ui, state, generating) {
   const { esc, today } = ui;
   const draft = slot === 'draft';
   const days = weekDates(plan.start);
   const expired = days.at(-1) < today();
+  const current = state.plans.active;
+  const stale = plan.sourceId && (current?.id !== plan.sourceId || plan.sessions.some(row => row.date < today()));
+  const canAdjust = !draft && !state.plans.draft && !generating &&
+    plan.sessions.some(row => row.minutes > 0 && row.date >= today() && !plan.statuses?.[row.date]);
   return `<article class="card plan-panel plan-schedule">
-    <div class="plan-line"><h2>${draft ? t('待确认草稿') : expired ? t('上次计划') : t('当前计划')}</h2>
+    <div class="plan-line"><h2>${plan.sourceId ? t('调整草稿') : draft ? t('待确认草稿') : expired ? t('上次计划') : t('当前计划')}</h2>
       <span class="tag">${plan.start} – ${days.at(-1)}</span></div>
     <p>${summary(plan.settings)}</p>
-    ${days.map(date => {
+    ${stale ? `<p class="notice">${t('原计划或日期已变化，请丢弃草稿再重新调整。')}</p>` : ''}
+    ${(plan.sourceId ? plan.settings.dates : days).map(date => {
       const row = plan.sessions.find(item => item.date === date);
+      const prior = plan.sourceId && current?.sessions.find(item => item.date === date);
+      const status = plan.statuses?.[date];
       return `<div class="plan-session ${date === today() ? 'current' : ''}">
         <time>${dayLabel(date)}<br>${short(date)}</time>
-        <div><strong>${row ? esc(row.title) : t('休息日')}</strong>${row ? `<p>${esc(row.details)}</p>${timingNote(row)}` : ''}</div>
-        ${row ? `<b>${minutes(row.minutes)}</b>` : ''}
+        <div><strong>${row ? esc(row.title) : t('休息日')}</strong>
+          ${status ? `<span class="tag">${statusLabel(status)}</span>` : ''}
+          ${row ? `<p>${esc(row.details)}</p>${timingNote(row)}` : ''}
+          ${prior && !stale ? `<details><summary>${t('原安排')} · ${minutes(prior.minutes)}</summary>${esc(prior.title)} · ${esc(prior.details)}</details>` : ''}
+        </div>
+        <div class="plan-links">${row ? `<b>${minutes(row.minutes)}</b>` : ''}
+          ${draft ? '' : `<button class="text-button" data-page="calendar" data-plan-date="${date}">${t('日历')} ↗</button>`}
+        </div>
       </div>`;
     }).join('')}
     <p>${t('计划仅供参考，不会自动记为训练。如有伤痛，请先寻求专业评估。')}</p>
+    ${canAdjust ? `<div class="plan-adjust">
+      <div><strong>${t('接下来怎么练？')}</strong><p>${t('结合执行情况、运动、睡眠和恢复，先预览再生成调整草稿。')}</p></div>
+      <button class="button secondary small" data-plan-adjust="preview">${ui.icon('spark')}${t('调整后续训练')}</button>
+    </div>` : ''}
     <div class="plan-line">
       <button class="text-button" data-plan-remove="${slot}">${draft ? t('丢弃草稿') : t('删除计划')}</button>
-      ${expired ? '' : `<button class="button" data-plan-edit="${slot}">${draft ? t('调整并确认') : t('修改计划')}</button>`}
+      ${expired || stale ? '' : `<button class="button" data-plan-edit="${slot}">${draft ? t('调整并确认') : t('修改计划')}</button>`}
     </div>
   </article>`;
 }
@@ -118,8 +140,8 @@ function editor(plan, replacing, ui) {
       ${field('minutes' + i, t('分钟'), 'number', row.minutes, 'required min="0" max="' + plan.settings.minutes + '"')}
       <label class="field">${t('训练内容')}<textarea name="details${i}" maxlength="400" rows="3" required>${esc(row.details)}</textarea></label>
     </fieldset>`).join('')}
-    ${replacing ? `<p class="notice">${t('确认后将替换当前计划，实际训练记录不会改变。')}</p>` : ''}
-    ${modalFooter(replacing ? t('确认替换计划') : t('确认保存计划'))}
+    ${plan.sourceId ? `<p class="notice">${t('仅修改以上日期，其余安排和实际记录不变。')}</p>` : replacing ? `<p class="notice">${t('确认后将替换当前计划，实际训练记录不会改变。')}</p>` : ''}
+    ${modalFooter(plan.sourceId ? t('确认调整') : replacing ? t('确认替换计划') : t('确认保存计划'))}
   </form>`;
 }
 
@@ -131,22 +153,64 @@ export function todayPlan(plans, today, esc, icon) {
   const text = inWeek ? (found ? esc(found.title) + ' · ' + minutes(found.minutes) : t('休息日'))
     : plans.draft ? t('你有一份待确认的计划草稿。') : t('按目标、时间和恢复情况安排接下来一周。');
   return `<section class="card plan-line plan-today">
-    <div><strong>${icon('calendar')} ${title}</strong><p>${text}</p></div>
+    <div><strong>${icon('calendar')} ${title}</strong><p>${text}${plan?.statuses?.[today] ? ' · ' + statusLabel(plan.statuses[today]) : ''}</p></div>
     <button data-page="plan" class="button secondary small">${inWeek || plans.draft ? t('查看计划') : t('制定计划')}${icon('arrow')}</button>
   </section>`;
 }
 
 export function createPlanner(state, ui) {
   const { today, api, esc, render, toast, island, openModal, closeModal, modalFooter, loadState } = ui;
-  let options, pending, editing, generating = false;
+  let options, pending, sourceId, editing, generating = false;
   function view() {
     const { draft, active } = state.plans;
     return (generating ? `<section role="status" class="card plan-panel">${t('正在生成计划草稿…')}</section>` : '')
-      + (draft ? schedule(draft, 'draft', ui) : '')
-      + (active ? schedule(active, 'active', ui) : '')
+      + (draft ? schedule(draft, 'draft', ui, state, generating) : '')
+      + (active ? schedule(active, 'active', ui, state, generating) : '')
       + (!draft && !generating ? setup(state, options, ui) : '');
   }
+  async function updateSession(owner, input) {
+    try {
+      const result = await api('/api/plan/session', 'PUT', input);
+      if (owner !== state.user) return;
+      state.plans = result.plans;
+      if (input.moveTo) {
+        closeModal();
+        state.calendarDate = input.moveTo;
+      }
+      render();
+      toast(t('训练计划已更新。'));
+    } catch (e) {
+      if (owner !== state.user) return;
+      if (e.status === 409) {
+        if (input.moveTo) closeModal();
+        await loadState();
+        render();
+      }
+      throw e;
+    }
+  }
   function action(button) {
+    const active = state.plans.active;
+    if (button.dataset.session) {
+      const date = state.calendarDate || today();
+      const status = button.dataset.session;
+      if (status === 'move') {
+        editing = { date, id: active.id };
+        const dates = movableDates(active, date, today());
+        return openModal(t('改期'), `<form id="plan-move">
+          <p>${date} · ${t('仅可改到本计划内尚未安排的日期。')}</p>
+          ${ui.selectField('moveTo', t('新日期'), dates, dates[0])}
+          ${modalFooter(t('确认改期'))}</form>`);
+      }
+      button.disabled = true;
+      return updateSession(state.user, { id: active.id, date, status }).finally(() => { button.disabled = false; });
+    }
+    if (button.dataset.planAdjust) {
+      pending = adjustmentSnapshot(state.entries, active, today());
+      if (!pending) return toast(t('计划已变更，请刷新后重试。'), 'error');
+      sourceId = active.id;
+      return openModal(t('调整后续训练'), preview(pending, state, esc));
+    }
     const slot = button.dataset.planEdit || button.dataset.planRemove;
     const plan = state.plans[slot];
     editing = { slot, plan, activeId: state.plans.active?.id ?? null };
@@ -173,6 +237,7 @@ export function createPlanner(state, ui) {
       const settings = preferences(options, today());
       if (!settings) return fail(t('请检查计划偏好和可训练日期。'));
       options = settings;
+      sourceId = undefined;
       pending = planSnapshot(state.entries, settings, today());
       error.textContent = '';
       openModal(t('核对计划数据'), preview(pending, state, esc));
@@ -182,12 +247,18 @@ export function createPlanner(state, ui) {
     const generatingNow = form.id === 'plan-preview';
     if (generatingNow && (generating || !fields.has('consent'))) return;
     submitter.disabled = true;
+    if (form.id === 'plan-move') {
+      try { await updateSession(owner, { ...editing, moveTo: fields.get('moveTo') }); }
+      catch (e) { if (owner === state.user) fail(e.message); }
+      finally { submitter.disabled = false; }
+      return;
+    }
     let finish;
     try {
       let result;
       if (generatingNow) {
         generating = true;
-        const snapshot = pending;
+        const snapshot = pending, source = sourceId;
         const provider = state.config.aiProviderName;
         const lang = language;
         closeModal();
@@ -195,7 +266,7 @@ export function createPlanner(state, ui) {
         const id = await previewId(snapshot, owner.id, provider);
         if (owner !== state.user) return;
         finish = island.start({ title: '正在生成训练计划', page: 'plan', link: '查看计划' });
-        result = await api('/api/ai/plan', 'POST', { settings: snapshot.settings, previewId: id, aiConsent: true, language: lang });
+        result = await api('/api/ai/plan', 'POST', { sourceId: source, settings: snapshot.settings, previewId: id, aiConsent: true, language: lang });
       } else {
         const { slot, plan, activeId } = editing;
         const remove = form.id === 'plan-remove';
@@ -229,9 +300,9 @@ export function createPlanner(state, ui) {
       if (!finish && owner === state.user) fail(e.message);
     } finally {
       if (owner === state.user && generatingNow) generating = false;
-      if (owner === state.user && ['overview', 'plan'].includes(state.page)) render();
+      if (owner === state.user && ['overview', 'plan', 'calendar'].includes(state.page)) render();
       submitter.disabled = false;
     }
   }
-  return { view, action, submit, remember, reset() { options = pending = editing = null; generating = false; } };
+  return { view, action, submit, remember, reset() { options = pending = editing = null; sourceId = undefined; generating = false; } };
 }
