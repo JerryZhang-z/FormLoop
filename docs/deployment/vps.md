@@ -42,7 +42,7 @@ node scripts/prepare-production.mjs
 
 本仓库的 `deploy/vps/Dockerfile` 只复制服务端、前端和必要脚本，不复制 `.env`、本机数据库、备份或 Git。服务器需从 [Docker 官方说明](https://docs.docker.com/engine/install/) 安装 Docker Engine 和 Compose 插件，本机开发无需安装。`deploy/vps/compose.yaml` 使用 Linux host networking；不用于 Docker Desktop 的默认网络模式。
 
-先在本机执行 `node scripts/package-release.mjs`，它只打包允许的源文件，并检查没有包含当前配置中的密钥；输出为 `release/xunlian-trial.tar.gz`。通过 SSH/SFTP 将发布包送至服务器专用目录并解压，再通过私密 SSH 通道单独上传 `.env.production`，设置权限 600。不要把服务器登录密码、私钥或整个本机 `data/` 上传到公开工具。发布包不含生产配置及用户数据。
+先在本机执行 `node scripts/package-release.mjs`，它只打包允许的源文件，并检查没有包含当前配置中的密钥；输出为 `release/formloop-0.1.0.tar.gz`。通过 SSH/SFTP 将发布包送至服务器专用目录并解压，再通过私密 SSH 通道单独上传 `.env.production`，设置权限 600。不要把服务器登录密码、私钥或整个本机 `data/` 上传到公开工具。发布包不含生产配置及用户数据。
 
 ```sh
 chmod 600 .env.production

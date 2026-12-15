@@ -1,0 +1,35 @@
+import assert from 'node:assert/strict';
+import { readFile, readdir } from 'node:fs/promises';
+import test from 'node:test';
+import { join, relative, sep } from 'node:path';
+import { fileURLToPath } from 'node:url';
+
+const root = new URL('../', import.meta.url);
+const read = file => readFile(new URL(file, root), 'utf8');
+
+test('本地发布包覆盖运行模块、测试及双语文档引用，排除本机私有文件', async () => {
+  const script = await read('scripts/package-release.mjs');
+  const files = JSON.parse(script.match(/const files = (\[[\s\S]+?\]);/)[1]);
+  const paths = new Set(files);
+  assert.equal(paths.size, files.length);
+  for (const file of paths) {
+    assert.doesNotMatch(file, /(^|\/)(?:data|backups|\.git|\.preview|\.wrangler|node_modules)\//);
+    assert.doesNotMatch(file, /(^|\/)\.env(?!\.example$|\.production\.example$)|\.(?:db|sqlite|enc|pem|key)$/);
+  }
+  for (const dir of ['public', 'lib', 'tests', 'scripts', 'pages-entry/public']) {
+    const entries = await readdir(new URL(dir, root), { recursive: true, withFileTypes: true });
+    for (const entry of entries) {
+      if (!entry.isFile() || entry.name.startsWith('.')) continue;
+      const path = relative(fileURLToPath(root), join(entry.parentPath, entry.name)).split(sep).join('/');
+      assert.ok(paths.has(path), path);
+    }
+  }
+  for (const name of ['README.md', 'README.zh-CN.md', 'SECURITY.md', 'CONTRIBUTING.md']) {
+    assert.ok(paths.has(name), name);
+    for (const [, link] of (await read(name)).matchAll(/(?:\]\(|(?:href|src)=")([^")#\s]+)/g)) {
+      if (/^https?:/.test(link)) continue;
+      const present = link.endsWith('/') ? files.some(file => file.startsWith(link)) : paths.has(link);
+      assert.ok(present, name + ' → ' + link);
+    }
+  }
+});

@@ -1,4 +1,6 @@
-# 参与循练开发
+# Contributing to FormLoop · 参与开发
+
+Start with the [quick start](README.md#quick-start). Reproduce issues with synthetic data and include the browser or Node.js version. Keep interface changes bilingual. Add regression tests and run `npm run check` and `npm test` before submitting. For UI changes, check both themes, mobile widths and reduced motion. Follow the [security policy](SECURITY.md) for private reports.
 
 从 [README](README.md) 启动本机服务。请使用虚构的运动记录和测试账户。报告问题时附上复现步骤、期望结果、实际结果和浏览器或 Node.js 版本。涉及隐私或安全问题时请先阅读[安全说明](SECURITY.md)。
 

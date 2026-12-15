@@ -1,6 +1,6 @@
-# 循练 Cloudflare 部署
+# FormLoop · 循练 的 Cloudflare 部署
 
-Workers 提供同源页面和 API，SQLite Durable Object 保存账户、记录、目标、AI 对话及请求额度。首次部署使用空白数据库，不会自动导入本机数据。试用注册须提供邀请码与邮件验证码。
+Workers 提供同源页面和 API，SQLite Durable Object 保存账户、记录、目标、AI 对话及请求额度。首次部署使用空白数据库，不会自动导入本机数据。当前配置开放注册，注册需邮箱验证码，登录只需邮箱和密码。
 
 ## 目录与访问入口
 
@@ -25,7 +25,7 @@ WRANGLER_CLI=/path/to/wrangler/bin/wrangler.js node tests/cloudflare-smoke.mjs
 
 部署前将这些配置通过 Wrangler 的 `--secrets-file` 或 Cloudflare 的 Secret 字段提供给 Worker。单独创建仅含这些字段的私有配置文件，避免把完整生产配置发送给 Cloudflare。
 
-- `INVITE_CODE` 为至少 16 位的随机邀请码。
+- `wrangler.jsonc` 中的 `REGISTRATION_MODE` 设为 `open` 时不需要邀请码。仅当需要限制注册时改为 `invite` 并提供至少 16 位的 `INVITE_CODE`。旧部署缺少模式值时继续按邀请制处理。
 - `SMTP_USER`、`SMTP_FROM` 和 `SMTP_PASSWORD` 为实际 163 发件配置。
 - `AI_API_KEY` 为模型服务的 API 密钥。
 - `OPERATOR_NAME`、`OPERATOR_CONTACT` 用于公开隐私说明。
@@ -40,6 +40,6 @@ Worker 更新从项目根目录执行上面的命令。仅更新 Pages 转发入
 npx wrangler pages deploy public --project-name xunlian-fitness-trial
 ```
 
-上线后用虚构运动记录和受邀测试账号验证实际邮箱送达、真实 AI 响应、记录隔离和重新登录后的持久化。然后请大陆的试用者验证网页和接口访问。云端备份依赖 Cloudflare 数据库恢复能力，原有服务器加密备份脚本用于本机版。普通注册仍生成普通账号，云端后台可由有权限的 Cloudflare 维护者在 Durable Objects Data Studio 中授权已验证账号。
+上线后用虚构运动记录和独立测试账号验证实际邮箱送达、真实 AI 响应、记录隔离和重新登录后的持久化。然后请大陆的试用者验证网页和接口访问。云端备份依赖 Cloudflare 数据库恢复能力，原有服务器加密备份脚本用于本机版。普通注册仍生成普通账号，云端后台可由有权限的 Cloudflare 维护者在 Durable Objects Data Studio 中授权已验证账号。
 
 [Worker 密钥配置](https://developers.cloudflare.com/workers/configuration/secrets/) · [Durable Objects Data Studio](https://developers.cloudflare.com/durable-objects/observability/data-studio/)
