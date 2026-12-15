@@ -42,8 +42,13 @@ test('双语 README 引用相同版本的演示和字幕，源码包不含视频
     const doc = await read(name);
     const target = doc.match(/^\[demo-video\]: (\S+)$/m)?.[1];
     const base = 'https://github.com/JerryZhang-z/formloop/releases/download/v' + version + '/FormLoop-' + lang;
-    assert.equal(target, base + '.mp4');
+    assert.equal(target, 'https://jerryzhang-z.github.io/formloop/?lang=' + lang);
+    assert.ok(doc.includes(base + '.mp4'));
     assert.ok(doc.includes(base + '.srt'));
     assert.ok(doc.includes('(docs/images/demo-' + lang + '.png)][demo-video]'));
+    assert.ok((await read('demo/videos.sha256')).split('\n').some(line =>
+      /^[a-f0-9]{64}  /.test(line) && line.slice(66) === 'FormLoop-' + lang + '.mp4'));
   }
+  assert.ok((await read('demo/index.html')).includes('/releases/download/v' + version + '/'));
+  assert.ok((await read('.github/workflows/demo.yml')).includes('gh release download v' + version));
 });

@@ -1,8 +1,8 @@
 # Changelog
 
-## 0.1.0 · Unreleased
+## [0.1.0](https://github.com/JerryZhang-z/formloop/releases/tag/v0.1.0) · 2026-12-15
 
-First public release candidate for FormLoop (FormLoop · 循练).
+First public release of FormLoop (FormLoop · 循练).
 
 ### Journal and training
 

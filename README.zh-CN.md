@@ -20,9 +20,11 @@
 
 [![观看 75 秒中文字幕演示，从深蹲刷新纪录到调整训练计划。](docs/images/demo-zh-CN.png)][demo-video]
 
-[demo-video]: https://github.com/JerryZhang-z/formloop/releases/download/v0.1.0/FormLoop-zh-CN.mp4
+[demo-video]: https://jerryzhang-z.github.io/formloop/?lang=zh-CN
 
-视频使用虚构账户和模拟 AI 回答，展示实际操作流程。[下载中文字幕](https://github.com/JerryZhang-z/formloop/releases/download/v0.1.0/FormLoop-zh-CN.srt)
+**[在线观看][demo-video]** · [下载 MP4](https://github.com/JerryZhang-z/formloop/releases/download/v0.1.0/FormLoop-zh-CN.mp4) · [下载中文字幕](https://github.com/JerryZhang-z/formloop/releases/download/v0.1.0/FormLoop-zh-CN.srt)
+
+这段 75 秒的演示使用虚构账户和模拟 AI 回答，展示实际操作流程。
 
 <details>
 <summary>查看首页截图</summary>

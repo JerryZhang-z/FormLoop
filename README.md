@@ -17,9 +17,11 @@ Track training, food and sleep. Review your week. Bring the relevant entries to 
 
 [![Watch the 75-second FormLoop demo. Follow a personal best from the journal to a revised training plan.](docs/images/demo-en.png)][demo-video]
 
-[demo-video]: https://github.com/JerryZhang-z/formloop/releases/download/v0.1.0/FormLoop-en.mp4
+[demo-video]: https://jerryzhang-z.github.io/formloop/?lang=en
 
-The video uses a fictional account and simulated AI responses. [English captions](https://github.com/JerryZhang-z/formloop/releases/download/v0.1.0/FormLoop-en.srt)
+**[Watch online][demo-video]** · [Download MP4](https://github.com/JerryZhang-z/formloop/releases/download/v0.1.0/FormLoop-en.mp4) · [English captions](https://github.com/JerryZhang-z/formloop/releases/download/v0.1.0/FormLoop-en.srt)
+
+The 75-second demo uses a fictional account and simulated AI responses.
 
 <details>
 <summary>View the dashboard screenshot</summary>

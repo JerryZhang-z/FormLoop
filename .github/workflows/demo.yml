@@ -1,0 +1,45 @@
+name: Publish demo player
+
+on: workflow_dispatch
+
+permissions: {}
+
+concurrency: demo-pages
+
+jobs:
+  build:
+    if: github.repository == 'JerryZhang-z/formloop' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          persist-credentials: false
+      - name: Stage only the player and verified release videos
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          mkdir _site
+          cp demo/index.html demo/player.js public/favicon.svg docs/images/demo-{en,zh-CN}.png _site/
+          gh release download v0.1.0 -p FormLoop-en.mp4 -p FormLoop-zh-CN.mp4 -D _site
+          cd _site
+          sha256sum --strict --check ../demo/videos.sha256
+      - uses: actions/upload-pages-artifact@fc324d3547104276b827a68afc52ff2a11cc49c9 # v5.0.0
+        with:
+          path: _site
+
+  deploy:
+    needs: build
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      pages: write
+      id-token: write
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - id: deployment
+        uses: actions/deploy-pages@368f82528645a54fb793d4d04e342629a3f51346 # v5.0.1
