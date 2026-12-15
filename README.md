@@ -15,7 +15,18 @@ Track training, food and sleep. Review your week. Bring the relevant entries to 
   <a href="CHANGELOG.md">Changelog</a>
 </p>
 
+[![Watch the 75-second FormLoop demo. Follow a personal best from the journal to a revised training plan.](docs/images/demo-en.png)][demo-video]
+
+[demo-video]: https://github.com/JerryZhang-z/formloop/releases/download/v0.1.0/FormLoop-en.mp4
+
+The video uses a fictional account and simulated AI responses. [English captions](https://github.com/JerryZhang-z/formloop/releases/download/v0.1.0/FormLoop-en.srt)
+
+<details>
+<summary>View the dashboard screenshot</summary>
+
 ![FormLoop overview showing a week of weight readings, today's journal and a suggested question](docs/images/overview-en.png)
+
+</details>
 
 **“I trained legs yesterday and slept six hours. Should I keep tomorrow’s session?”**
 Open the calendar to see what you actually did. Check your recent sleep and soreness, then review the data behind your question before sending it. If your week changes, compare a revised schedule with your current plan and choose whether to apply it.

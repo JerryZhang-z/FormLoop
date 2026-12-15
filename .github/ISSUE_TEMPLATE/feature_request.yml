@@ -1,0 +1,28 @@
+name: Feature request · 功能建议
+description: Explain a training or development task that FormLoop could make easier.
+title: "[Feature] "
+body:
+  - type: markdown
+    attributes:
+      value: |
+        English and Chinese are both welcome. Please use fictional examples.
+        欢迎用中文或英文描述场景，请勿上传个人记录。
+  - type: textarea
+    id: problem
+    attributes:
+      label: What are you trying to do? · 使用场景
+      description: Describe the task and where the current workflow gets in your way.
+    validations:
+      required: true
+  - type: textarea
+    id: outcome
+    attributes:
+      label: What would help? · 期望效果
+      description: Give an example of a successful outcome.
+    validations:
+      required: true
+  - type: textarea
+    id: considerations
+    attributes:
+      label: Alternatives and trade-offs · 其他方案与取舍
+      description: Mention any workarounds, offline needs or data privacy concerns.

@@ -33,3 +33,17 @@ test('本地发布包覆盖运行模块、测试及双语文档引用，排除�
     }
   }
 });
+
+test('双语 README 引用相同版本的演示和字幕，源码包不含视频或私有发布目录', async () => {
+  const { version } = JSON.parse(await read('package.json'));
+  const manifest = await read('scripts/package-release.mjs');
+  assert.doesNotMatch(manifest, /^  "(?:release\/|.*\.(?:mp4|srt)")/m);
+  for (const [name, lang] of [['README.md', 'en'], ['README.zh-CN.md', 'zh-CN']]) {
+    const doc = await read(name);
+    const target = doc.match(/^\[demo-video\]: (\S+)$/m)?.[1];
+    const base = 'https://github.com/JerryZhang-z/formloop/releases/download/v' + version + '/FormLoop-' + lang;
+    assert.equal(target, base + '.mp4');
+    assert.ok(doc.includes(base + '.srt'));
+    assert.ok(doc.includes('(docs/images/demo-' + lang + '.png)][demo-video]'));
+  }
+});

@@ -18,7 +18,18 @@
   <a href="CHANGELOG.md">版本记录</a>
 </p>
 
+[![观看 75 秒中文字幕演示，从深蹲刷新纪录到调整训练计划。](docs/images/demo-zh-CN.png)][demo-video]
+
+[demo-video]: https://github.com/JerryZhang-z/formloop/releases/download/v0.1.0/FormLoop-zh-CN.mp4
+
+视频使用虚构账户和模拟 AI 回答，展示实际操作流程。[下载中文字幕](https://github.com/JerryZhang-z/formloop/releases/download/v0.1.0/FormLoop-zh-CN.srt)
+
+<details>
+<summary>查看首页截图</summary>
+
 ![循练今日概览，展示近七天的体重趋势、今日记录和训练后的提问入口](docs/images/overview.png)
+
+</details>
 
 以上截图使用虚构数据。英文界面请查看 [English README](README.md)。
 
