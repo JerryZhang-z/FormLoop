@@ -52,3 +52,12 @@ test('双语 README 引用相同版本的演示和字幕，源码包不含视频
   assert.ok((await read('demo/index.html')).includes('/releases/download/v' + version + '/'));
   assert.ok((await read('.github/workflows/demo.yml')).includes('gh release download v' + version));
 });
+
+test('演示封面可通过原生按钮启动，脚本不可用时保留视频控件和下载入口', async () => {
+  const page = await read('demo/index.html');
+  assert.match(page, /<button type="button" id="play" hidden><img alt="[^"]+"><\/button>/);
+  assert.match(page, /<video controls playsinline [^>]*src="FormLoop-en\.mp4"/);
+  assert.match(page, /<a id="download" href="https:\/\/github\.com\/[^"]+\.mp4"/);
+  const script = await read('demo/player.js');
+  assert.match(script, /play\.addEventListener\('click',[\s\S]*?player\.hidden = false;[\s\S]*?player\.play\(\)/);
+});

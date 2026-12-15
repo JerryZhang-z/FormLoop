@@ -1,4 +1,6 @@
 const player = document.querySelector('video');
+const play = document.querySelector('#play');
+const poster = play.querySelector('img');
 const error = document.querySelector('[role="alert"]');
 const download = document.querySelector('#download');
 const captions = document.querySelector('#captions');
@@ -29,12 +31,22 @@ function selectVideo() {
   error.textContent = chinese ? '视频加载失败，请使用下方的 MP4 下载链接。'
     : 'Could not load the video. Use the MP4 download below.';
   player.ariaLabel = document.title;
-  player.poster = 'demo-' + lang + '.png';
+  poster.src = 'demo-' + lang + '.png';
+  poster.alt = chinese ? '播放循练演示短片' : 'Play the FormLoop demo';
   player.src = base + '.mp4';
   if (time > 0) player.currentTime = time;
   if (resume) player.play().catch(() => { /* Browser may require a new play gesture. */ });
 }
 
+// The poster artwork includes a play prompt. Make the whole image a real button.
+play.hidden = false;
+player.hidden = true;
+play.addEventListener('click', () => {
+  play.hidden = true;
+  player.hidden = false;
+  player.focus({ preventScroll: true });
+  player.play().catch(() => { /* Native controls remain available for a retry. */ });
+});
 player.addEventListener('error', () => { error.hidden = false; });
 for (const link of choices) {
   link.addEventListener('click', event => {
