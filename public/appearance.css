@@ -172,6 +172,12 @@ html[data-theme=dark] {
   border-color: var(--green);
   box-shadow: 0 0 0 3px #81ddbd24;
 }
+/* The composer owns the glass surface and focus ring, including while typing. */
+[data-theme=dark] .chat-composer textarea:focus {
+  background: transparent;
+  box-shadow: none;
+  caret-color: var(--green);
+}
 [data-theme=dark] :is(input,textarea)::placeholder { color: #8fa9ad; }
 [data-theme=dark] :is(select option, .skip-link) { background: #142a32; color: var(--ink); }
 [data-theme=dark] .notice { box-shadow: none; }

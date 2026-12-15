@@ -1,5 +1,5 @@
 // Cache only a versioned public shell. Never put an authenticated response in Cache Storage.
-const version = 'xunlian-shell-1';
+const version = 'xunlian-shell-2';
 const assets = [
   "/ai-context.js",
   "/answer.js",
