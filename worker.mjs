@@ -41,10 +41,15 @@ function apiResponse(ctx) {
   };
 }
 
+// Older deployments stay invite-only until the operator explicitly opts in.
+function registrationMode(env) {
+  return env.REGISTRATION_MODE === 'open' ? 'open' : 'invite';
+}
+
 function ready(env) {
   return mailConfigured(env)
     && Boolean(env.AI_API_KEY?.trim())
-    && (env.INVITE_CODE?.length || 0) >= 16
+    && (registrationMode(env) === 'open' || (env.INVITE_CODE?.length || 0) >= 16)
     && Boolean(env.OPERATOR_NAME?.trim() && env.OPERATOR_CONTACT?.trim());
 }
 
@@ -63,7 +68,7 @@ export class XunlianStore extends DurableObject {
         CLOUD_STORAGE: 'true',
         COOKIE_SECURE: 'true',
         REQUIRE_EMAIL_VERIFICATION: 'true',
-        REGISTRATION_MODE: 'invite',
+        REGISTRATION_MODE: registrationMode(env),
         STORAGE_LOCATION: 'Cloudflare 全球网络的托管数据库'
       },
       mailConfigured,
@@ -122,7 +127,7 @@ export default {
     const local = ['localhost', '127.0.0.1', '[::1]'].includes(url.hostname);
     if (url.protocol !== 'https:' && !local) {
       if (!['GET', 'HEAD'].includes(request.method)) {
-        return Response.json({ error: '请通过 HTTPS 访问循练。' }, { status: 403 });
+        return Response.json({ error: '请通过 HTTPS 访问 FormLoop · 循练。' }, { status: 403 });
       }
       url.protocol = 'https:';
       return Response.redirect(url, 308);

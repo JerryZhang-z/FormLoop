@@ -52,6 +52,6 @@ const server = http.createServer(async (req, res) => {
 });
 const port = Number(process.env.PORT) || 4173;
 server.on('error', error => { console.error(`服务器启动失败：${error.code === 'EADDRINUSE' ? '端口已被占用，请停止旧服务或修改 PORT。' : error.code === 'EPERM' ? '当前环境不允许监听本机端口，请在终端运行或允许本机预览。' : error.code}`); db.close(); process.exit(1); });
-server.listen(port, process.env.HOST || '127.0.0.1', () => console.log(`循练已启动：http://${process.env.HOST || '127.0.0.1'}:${port}\n数据库保存在本机 data/；公网部署前请阅读 README.md。`));
+server.listen(port, process.env.HOST || '127.0.0.1', () => console.log(`FormLoop 已启动：http://${process.env.HOST || '127.0.0.1'}:${port}\n数据库保存在本机 data/；公网部署前请阅读 README.md。`));
 function stop() { server.close(() => { db.close(); process.exit(0); }); }
 process.on('SIGTERM', stop); process.on('SIGINT', stop);

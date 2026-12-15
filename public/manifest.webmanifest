@@ -1,7 +1,7 @@
 {
   "id": "/",
-  "name": "循练 · Xunlian",
-  "short_name": "循练",
+  "name": "FormLoop · 循练",
+  "short_name": "FormLoop",
   "lang": "zh-CN",
   "description": "记录训练、饮食与睡眠，回顾个人纪录。",
   "start_url": "/",

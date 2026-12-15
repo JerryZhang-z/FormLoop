@@ -54,9 +54,9 @@ try {
     }
   `);
   const config = JSON.parse(await readFile(new URL('wrangler.jsonc', project), 'utf8'));
-  const inviteCode = 'synthetic-invite-only-1234';
+  assert.equal(config.vars.REGISTRATION_MODE, 'open');
   Object.assign(config.vars, {
-    AI_BASE_URL: mock, AI_API_KEY: 'mock-key', INVITE_CODE: inviteCode,
+    AI_BASE_URL: mock, AI_API_KEY: 'mock-key',
     OPERATOR_NAME: '本地测试', OPERATOR_CONTACT: 'example@example.test', AI_MONTHLY_LIMIT: '1'
   });
   await writeFile(join(temp, 'wrangler.jsonc'), JSON.stringify(config));
@@ -99,11 +99,18 @@ try {
   }
   assert.equal((await api('/api/auth/email-code', { method: 'POST', origin: 'https://invalid.example', body: {} })).status, 403);
   const password = 'test-only-passphrase';
+  const registrationConfig = (await api('/api/config')).data;
+  assert.equal(registrationConfig.inviteRequired, false);
+  assert.equal(registrationConfig.emailVerificationRequired, true);
   async function register(email) {
-    const sent = await api('/api/auth/email-code', { method: 'POST', body: { email, purpose: 'register', inviteCode } });
+    const sent = await api('/api/auth/email-code', { method: 'POST', body: { email, purpose: 'register' } });
     assert.equal(sent.status, 200, JSON.stringify(sent.data));
+    const body = { email, password, name: '虚构用户', consent: true, adult: true };
+    const missingCode = await api('/api/auth/register', { method: 'POST', body });
+    assert.equal(missingCode.status, 400);
+    assert.match(missingCode.data.error, /验证码/);
     const registered = await api('/api/auth/register', {
-      method: 'POST', body: { email, emailCode: codes.get(email), inviteCode, password, name: '虚构用户', consent: true, adult: true }
+      method: 'POST', body: { ...body, emailCode: codes.get(email) }
     });
     assert.equal(registered.status, 201, JSON.stringify(registered.data));
     assert.match(registered.cookie, /; Secure/);
@@ -162,7 +169,7 @@ try {
   assert.equal(removed.status, 200);
   assert.deepEqual(removed.data.favorites, []);
   assert.equal((await api('/api/state', { cookie })).data.entries.length, 1);
-  console.log('Cloudflare 本地运行通过：首页、同源限制、邀请和验证码、注册登录、记录、休息日与收藏隔离、重启持久化、管理员权限、AI 计划、上下文与并发额度。');
+  console.log('Cloudflare 本地运行通过：首页、同源限制、免邀请注册、邮箱验证码与登录、记录、休息日与收藏隔离、重启持久化、管理员权限、AI 计划、上下文与并发额度。');
 } catch (error) {
   console.error(output.split('\n').filter(line => /\[xunlian\]|Error|ERROR/.test(line)).slice(-16).join('\n'));
   throw error;

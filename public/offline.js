@@ -84,7 +84,7 @@ export function offlinePanel(owner, count) {
   const enabled = owner === deviceOwner();
   return `<section class="card install-panel">
     <div><h2>${t('离线记录')}</h2>
-      <p>${t('仅在私人设备开启。新增记录暂存在此浏览器，联网并打开循练后同步。清除网站数据会丢失未同步记录。')}</p>
+      <p>${t('仅在私人设备开启。新增记录暂存在此浏览器，联网并打开 FormLoop · 循练 后同步。清除网站数据会丢失未同步记录。')}</p>
       <p>${t('本机待同步')} · <b>${count}</b></p></div>
     <button class="button secondary small" data-action="offline-toggle">${enabled ? t('关闭离线记录') : t('开启离线记录')}</button>
     ${enabled && count ? '<button class="button small" data-action="sync-now">' + t('立即同步') + '</button>' : ''}

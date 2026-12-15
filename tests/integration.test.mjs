@@ -25,7 +25,7 @@ async function launch(dir, extra = {}) {
   let output = '';
   await new Promise((resolve, reject) => {
     const timer = setTimeout(() => { child.kill(); reject(Error('Server start timeout: ' + output)); }, 10000);
-    child.stdout.on('data', chunk => { output += chunk; if (output.includes('循练已启动')) { clearTimeout(timer); resolve(); } });
+    child.stdout.on('data', chunk => { output += chunk; if (output.includes('FormLoop 已启动')) { clearTimeout(timer); resolve(); } });
     child.stderr.on('data', chunk => { output += chunk; });
     child.once('exit', code => { clearTimeout(timer); reject(Error('Server exited: ' + code + ' ' + output)); });
   });

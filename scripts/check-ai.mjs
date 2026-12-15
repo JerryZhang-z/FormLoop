@@ -29,7 +29,7 @@ try {
   child = spawn(process.execPath, ['server.mjs'], { cwd: root, env: { ...process.env, PORT: String(port), HOST: '127.0.0.1', DATA_DIR: dir, APP_ORIGIN: '', COOKIE_SECURE: 'false', AI_MONTHLY_LIMIT: '3', AI_GLOBAL_MONTHLY_LIMIT: '3' }, stdio: ['ignore', 'pipe', 'pipe'] });
   await new Promise((resolve, reject) => {
     const timer = setTimeout(() => { child.kill(); reject(Error('临时服务启动超时')); }, 10000);
-    child.stdout.on('data', chunk => { if (chunk.toString().includes('循练已启动')) { clearTimeout(timer); resolve(); } });
+    child.stdout.on('data', chunk => { if (chunk.toString().includes('FormLoop 已启动')) { clearTimeout(timer); resolve(); } });
     child.once('exit', code => { clearTimeout(timer); reject(Error('临时服务退出：' + code)); });
   });
   async function api(path, method = 'GET', data, cookie) {

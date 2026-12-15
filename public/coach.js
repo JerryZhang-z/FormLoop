@@ -53,7 +53,7 @@ function dataDetails({ goal, records, history }, esc) {
     section(t('当前目标'), describe(goal) || t('未设置')),
     ...[...records.recentRecords, ...records.bodyMeasurements].map(({ date, kind, data }) =>
       section(esc(date) + ' · ' + kinds[kind], describe(data, kind))),
-    ...history.map(message => section(message.role === 'user' ? t('你') : t('循练 AI'), esc(message.content)))
+    ...history.map(message => section(message.role === 'user' ? t('你') : t('FormLoop · 循练 AI'), esc(message.content)))
   ].join('');
 }
 
@@ -111,7 +111,7 @@ export function coachView(state, { today, snapshot = chatSnapshot(state, today),
     <article class="card chat-card">
       <div class="chat-head">
         <div class="chat-identity"><span class="ai-avatar">${icon('spark')}</span>
-          <div><strong>${t('循练 AI')}</strong><small>${t('训练 · 饮食 · 恢复')}</small></div>
+          <div><strong>${t('FormLoop · 循练 AI')}</strong><small>${t('训练 · 饮食 · 恢复')}</small></div>
         </div>
         <span class="tag">${status}</span>
       </div>
@@ -123,7 +123,7 @@ export function coachView(state, { today, snapshot = chatSnapshot(state, today),
                 .map(
                   (m) => `
           <div class="message ${m.role === 'user' ? 'user' : ''}">
-            <div class="message-label">${m.role === 'user' ? t('你') : t('循练 AI')}</div>
+            <div class="message-label">${m.role === 'user' ? t('你') : t('FormLoop · 循练 AI')}</div>
             ${m.role === 'user' ? '<div class="bubble">' + esc(m.content) + '</div>' :
               '<div class="bubble answer">' + formatAnswer(m.content) + '</div>'}
           </div>`

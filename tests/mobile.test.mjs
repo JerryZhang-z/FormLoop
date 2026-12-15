@@ -52,3 +52,17 @@ test('离线缓存仅覆盖公共资源，不接管接口、导出、跨域或�
   assert.equal(response.headers.get('Cache-Control'), 'no-store');
   assert.match(await response.text(), /离线/);
 });
+
+test('FormLoop 的中英文安装入口共用应用身份，新图标和两份清单都能离线加载', async () => {
+  const zh = JSON.parse(await asset('manifest.webmanifest'));
+  const en = JSON.parse(await asset('manifest.en.webmanifest'));
+  assert.equal(zh.name, 'FormLoop · 循练');
+  assert.equal(en.name, 'FormLoop');
+  assert.equal(zh.id, '/');
+  assert.equal(en.id, zh.id);
+  assert.equal(en.scope, zh.scope);
+  assert.deepEqual(en.icons, zh.icons);
+  const sw = (await asset('sw.js')).toString();
+  for (const name of ['manifest.webmanifest', 'manifest.en.webmanifest', 'favicon.svg', 'icon-180.png',
+    ...zh.icons.map(icon => icon.src.slice(1))]) assert.ok(sw.includes('"/' + name + '"'), name);
+});

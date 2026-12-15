@@ -6,7 +6,7 @@ const installed = () => standalone.matches || navigator.standalone === true;
 
 function updateInstall() {
   const button = document.querySelector('[data-action="install"]');
-  if (button) button.textContent = installPrompt ? t('安装循练') : t('查看安装方法');
+  if (button) button.textContent = installPrompt ? t('安装 FormLoop · 循练') : t('查看安装方法');
   const panel = document.querySelector('.install-panel');
   if (panel) panel.hidden = installed();
 }
@@ -38,8 +38,8 @@ export function installPanel() {
   return `<section class="card install-panel">
     <img src="/icon-180.png" alt="" width="42" height="42">
     <div><h2>${t('添加到主屏幕')}</h2>
-      <p>${t('从桌面独立打开循练。可在个人设置中开启离线记录。')}</p></div>
-    <button class="button ghost small" data-action="install">${installPrompt ? t('安装循练') : t('查看安装方法')}</button>
+      <p>${t('从桌面独立打开 FormLoop · 循练。可在个人设置中开启离线记录。')}</p></div>
+    <button class="button ghost small" data-action="install">${installPrompt ? t('安装 FormLoop · 循练') : t('查看安装方法')}</button>
   </section>`;
 }
 
@@ -52,7 +52,7 @@ export async function installApp(openModal) {
     return;
   }
   openModal(t('添加到主屏幕'), `<div class="install-help">
-    <h3>iPhone / iPad</h3><p>${t('在 Safari 中打开循练，轻点分享，选择“添加到主屏幕”。如果出现“作为网页 App 打开”，请将它开启。')}</p>
+    <h3>iPhone / iPad</h3><p>${t('在 Safari 中打开 FormLoop · 循练，轻点分享，选择“添加到主屏幕”。如果出现“作为网页 App 打开”，请将它开启。')}</p>
     <h3>Android / Chrome / Edge</h3><p>${t('打开浏览器菜单，选择“安装应用”或“添加到主屏幕”。可用选项由浏览器决定。')}</p>
     <p class="notice">${t('请在要安装的设备上打开 HTTPS 网址。本机预览地址仅供当前电脑使用。')}</p>
   </div>`);

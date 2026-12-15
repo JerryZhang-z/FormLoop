@@ -9,7 +9,7 @@ if (!process.stdin.isTTY) {
   console.error('请双击“配置邮箱授权码.command”，在本机终端中填写。');
   process.exit(1);
 }
-console.log('循练 · 配置 163 邮箱授权码\n');
+console.log('FormLoop · 循练 · 配置 163 邮箱授权码\n');
 console.log('请先在 163 邮箱撤销已发到聊天评论中的旧授权码，生成新的授权码。');
 console.log('输入时不会显示字符，这是正常现象；不需要在聊天中填写。');
 const hiddenOutput = new Writable({ write(_chunk, _encoding, done) { done(); } });

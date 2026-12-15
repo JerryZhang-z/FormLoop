@@ -161,3 +161,49 @@ html[data-theme] .record-actions [aria-pressed=true] { color: var(--green); }
   .sidebar.open { z-index: 80; }
   .sidebar.open + .nav-backdrop { z-index: 79; }
 }
+
+/* The same folded F is used in the browser tab, navigation and offline view. */
+.brand-mark {
+  flex: none;
+  border: 0;
+  background: url('/favicon.svg') center / contain no-repeat;
+  border-radius: 25%;
+  box-shadow: 0 3px 8px #00493924;
+}
+.sidebar .brand, .header-brand .header-home { gap: 8px; }
+.sidebar .brand-title, .topbar .header-wordmark {
+  white-space: nowrap;
+  letter-spacing: -.035em;
+  font-weight: 700;
+}
+.sidebar .brand-title { font-size: 17px; }
+html:lang(en) .sidebar .brand-title { font-size: 21px; }
+.topbar .header-wordmark { font-size: 15px; }
+@media (max-width: 1180px) and (min-width: 641px) {
+  .sidebar .brand { margin-left: 0; gap: 6px; }
+  .sidebar .brand-title { font-size: 15px; }
+}
+@media (max-width: 420px) {
+  .topbar .header-wordmark { font-size: 14px; }
+  .topbar .header-brand, .topbar .header-home { gap: 5px; }
+}
+@media (min-width: 641px) and (max-width: 960px) {
+  .sidebar .brand-title { font-size: 14px; }
+  html:lang(en) .sidebar .brand-title { font-size: 19px; }
+}
+@media (max-width: 389px) {
+  .topbar .language-toggle .icon { display: none; }
+  .topbar .language-toggle { min-width: 32px; }
+  .topbar .header-wordmark { font-size: 13px; }
+}
+@media (max-width: 369px) {
+  .topbar .header-home .brand-mark { display: none; }
+}
+@media (max-width: 339px) {
+  .topbar .header-wordmark { font-size: 12px; }
+  .topbar .topbar-right, .topbar .header-brand { gap: 3px; }
+}
+@media (min-width: 641px) and (max-width: 720px) {
+  .topbar .header-weekday, .topbar .header-date .icon { display: none; }
+  .topbar .topbar-right { gap: 6px; }
+}

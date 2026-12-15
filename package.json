@@ -1,6 +1,6 @@
 {
-  "name": "xunlian-fitness",
-  "description": "循练 · 结合个人训练、饮食与睡眠记录的中英文 AI 健身助手",
+  "name": "formloop-fitness",
+  "description": "FormLoop · A bilingual fitness journal with optional AI coaching",
   "version": "0.1.0",
   "private": true,
   "license": "MIT",

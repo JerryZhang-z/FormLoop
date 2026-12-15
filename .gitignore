@@ -22,6 +22,7 @@ coverage/
 docs/ai-live-verification*.md
 *我的数据*.json
 xunlian-export*.json
+formloop-export*.json
 docs/history/
 *.secrets
 *.env
