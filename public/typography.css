@@ -86,3 +86,14 @@ html:lang(en) .composer-bottom > .button { white-space: nowrap; }
 @media (max-width: 480px) {
   .topbar .header-date { display: none; }
 }
+
+.bubble.answer { white-space: normal; line-height: 1.85; }
+.answer :is(p,ul,ol,h3) { margin: .6em 0; }
+.answer :is(ul,ol) { padding-inline-start: 1.5em; }
+.answer li + li { margin-top: .4em; }
+.answer h3 { font-size: 1.07em; color: var(--green-dark); margin-top: 1.15em; }
+.answer li::marker, .answer a { color: var(--green-dark); }
+.answer a { text-decoration: underline; text-underline-offset: 3px; }
+.answer > :first-child { margin-top: 0; }
+.answer > :last-child { margin-bottom: 0; }
+#partial-answer::after { content: ""; display: block; height: 3px; width: 18px; background: var(--green); margin-top: 8px; border-radius: 8px; }

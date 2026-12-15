@@ -1,3 +1,4 @@
+import { formatAnswer } from './answer.js';
 import { t, language } from './i18n.js';
 import { chatSnapshot } from './ai-context.js';
 
@@ -120,13 +121,14 @@ export function coachView(state, { today, snapshot = chatSnapshot(state, today),
                   (m) => `
           <div class="message ${m.role === 'user' ? 'user' : ''}">
             <div class="message-label">${m.role === 'user' ? t('你') : t('循练 AI')}</div>
-            <div class="bubble">${esc(m.content)}</div>
+            ${m.role === 'user' ? '<div class="bubble">' + esc(m.content) + '</div>' :
+              '<div class="bubble answer">' + formatAnswer(m.content) + '</div>'}
           </div>`
                 )
                 .join('')
             : welcome(esc, icon)
         }
-        ${busy ? `<div class="message"><div class="bubble">${t('正在结合你的记录思考…')}</div></div>` : ''}
+        ${busy ? `<div class="message"><div class="bubble answer" id="partial-answer" aria-busy="true">${state.partial ? formatAnswer(state.partial) : t('正在结合你的记录思考…')}</div></div>` : ''}
       </div>
       <form id="chat-form" class="chat-composer">
         <textarea name="question" id="chat-question" maxlength="2000" required

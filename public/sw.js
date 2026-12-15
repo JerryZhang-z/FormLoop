@@ -1,30 +1,74 @@
-// No runtime cache or background queue. API calls, exports and assets bypass this handler.
-self.addEventListener('activate', event => event.waitUntil(self.clients.claim()));
-
-self.addEventListener('fetch', event => {
-  const { request } = event;
-  if (request.method !== 'GET' || request.mode !== 'navigate') return;
-  const url = new URL(request.url);
-  if (url.origin !== self.location.origin || !['/', '/index.html'].includes(url.pathname)) return;
-  event.respondWith(fetch(request).catch(() => new Response(`<!doctype html>
-    <html lang="zh-CN"><meta charset="utf-8">
-    <meta name="viewport" content="width=device-width,initial-scale=1">
-    <title>循练 · Offline</title>
-    <style>
-      body{margin:0;min-height:100svh;display:grid;place-items:center;background:#edf5f2;color:#204439;font:16px/1.6 system-ui}
-      main{padding:28px;max-width:24em}small{letter-spacing:.18em}h1{font-size:24px}
-      a{display:inline-block;background:#166e5c;color:white;padding:12px 22px;border-radius:16px;text-decoration:none}
-      @media(prefers-color-scheme:dark){body{background:#102229;color:#e1fff4}}
-    </style>
-    <main><small>循练 · XUNLIAN</small><h1>当前离线 · Offline</h1>
-      <p>请联网后重试。离线时无法读取或保存记录。</p>
-      <p lang="en">Reconnect to view or save entries.</p><a href="/">重新连接 · Retry</a>
-    </main></html>`, {
-    status: 503,
-    headers: {
-      'Content-Type': 'text/html; charset=utf-8',
-      'Cache-Control': 'no-store',
-      'Content-Security-Policy': "default-src 'none'; style-src 'unsafe-inline'; base-uri 'none'; frame-ancestors 'none'"
+// Cache only a versioned public shell. Never put an authenticated response in Cache Storage.
+const version = 'xunlian-shell-1';
+const assets = [
+  "/ai-context.js",
+  "/answer.js",
+  "/app.js",
+  "/appearance.css",
+  "/appearance.js",
+  "/calendar-view.js",
+  "/calendar.css",
+  "/calendar.js",
+  "/chart-interactions.js",
+  "/coach.js",
+  "/daily-message.js",
+  "/en.js",
+  "/exercise.js",
+  "/favicon.svg",
+  "/favorites.css",
+  "/favorites.js",
+  "/glass.css",
+  "/i18n.js",
+  "/icon-180.png",
+  "/icon-192.png",
+  "/icon-512.png",
+  "/island.css",
+  "/island.js",
+  "/lens.js",
+  "/manifest.webmanifest",
+  "/mobile.css",
+  "/mobile.js",
+  "/motion.js",
+  "/offline.js",
+  "/picker.css",
+  "/picker.js",
+  "/plan-view.js",
+  "/plan.css",
+  "/plan.js",
+  "/progress-view.js",
+  "/progress.css",
+  "/progress.js",
+  "/style.css",
+  "/surfaces.css",
+  "/theme-init.js",
+  "/tooltips.css",
+  "/tooltips.js",
+  "/typography.css",
+  "/week.css",
+  "/week.js",
+  "/weekly-view.js",
+  "/fonts/italic.woff",
+  "/"
+];
+self.addEventListener('install', event => {
+  event.waitUntil(caches.open(version).then(cache => cache.addAll(assets)));
+});
+self.addEventListener('activate', event => {
+  event.waitUntil((async () => {
+    for (const key of await caches.keys()) {
+      if (key.startsWith('xunlian-shell-') && key !== version) await caches.delete(key);
     }
-  })));
+    await self.clients.claim();
+  })());
+});
+self.addEventListener('fetch', event => {
+  const request = event.request;
+  const url = new URL(request.url);
+  if (request.method !== 'GET' || url.origin !== self.location.origin || url.search) return;
+  const path = url.pathname === '/index.html' ? '/' : url.pathname;
+  if (!assets.includes(path) || (path === '/') !== (request.mode === 'navigate')) return;
+  event.respondWith(fetch(request).catch(async () => {
+    const cached = await (await caches.open(version)).match(path);
+    return cached || new Response('离线 · Offline', { status: 503, headers: { 'Cache-Control': 'no-store' } });
+  }));
 });

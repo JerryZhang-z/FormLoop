@@ -486,3 +486,64 @@ test('AI 训练计划按账户保存草稿，逐次核对、确认与替换，�
   assert.equal(db.prepare('SELECT count(*) n FROM training_plans').get().n, 0);
   db.close();
 });
+
+test('离线同步按账户校验，重试不重复，删除后重放不复活', async t => {
+  const dir = await mkdtemp(resolve(tmpdir(), 'xunlian-replay-'));
+  const server = await launch(dir);
+  t.after(async () => { await server.close(); await rm(dir, { recursive: true, force: true }); });
+  const a = await register(server, 'queue-a@example.test'), b = await register(server, 'queue-b@example.test');
+  const item = { ownerId: a.data.user.id, submissionId: randomUUID(), kind: 'training', date: testDate,
+    data: { name: '慢跑', type: '跑步', duration: 30, intensity: 2 } };
+  const post = (body = item, cookie = a.cookie) => request(server, '/api/entries', 'POST', body, cookie);
+  assert.equal((await post(item, b.cookie)).status, 409);
+  const responses = await Promise.all([post(), post()]);
+  assert.deepEqual(responses.map(r => r.status).sort(), [200, 201]);
+  const id = responses[0].data.id;
+  assert.equal(responses[1].data.id, id);
+  assert.equal((await post({ ...item, data: { ...item.data, duration: 45 } })).status, 409);
+  await request(server, '/api/entries/' + id, 'DELETE', {}, a.cookie);
+  assert.equal((await post()).data.replayed, true);
+  for (const who of [a,b]) assert.equal((await request(server, '/api/state', 'GET', undefined, who.cookie)).data.entries.length, 0);
+});
+
+test('模型流被截断时不写入半条回答、不扣次，重新确认后正常完成', async t => {
+  const dir = await mkdtemp(resolve(tmpdir(), 'xunlian-deltas-'));
+  let complete = false;
+  const mock = http.createServer(async (req, res) => {
+    let raw = '';
+    for await (const chunk of req) raw += chunk;
+    assert.equal(JSON.parse(raw).stream, true);
+    res.writeHead(200, { 'Content-Type': 'text/event-stream' });
+    res.write('data: {"choices":[{"delta":{"content":"示例"}}]}\n\n');
+    res.end(complete ? 'data: {"choices":[{"delta":{},"finish_reason":"stop"}]}\n\ndata: [DONE]\n\n' : '');
+  });
+  mock.listen(0, '127.0.0.1');
+  await once(mock, 'listening');
+  const server = await launch(dir, { AI_API_KEY: 'fake', AI_BASE_URL: 'http://127.0.0.1:' + mock.address().port });
+  t.after(async () => {
+    await server.close();
+    await new Promise(resolve => mock.close(resolve));
+    await rm(dir, { recursive: true, force: true });
+  });
+  const { cookie } = await register(server, 'stream@example.test');
+  const state = async () => (await request(server, '/api/state', 'GET', undefined, cookie)).data;
+  const before = await state();
+  const id = await previewId(chatSnapshot(before, testDate), before.ownerId, (await request(server, '/api/config')).data.aiProviderName);
+  async function send() {
+    const res = await fetch(server.base + '/api/ai/chat', {
+      method: 'POST', headers: { cookie, 'Content-Type': 'application/json' },
+      body: JSON.stringify({ stream: true, question: '测试', previewId: id, aiConsent: true })
+    });
+    assert.match(res.headers.get('content-type'), /ndjson/);
+    return (await res.text()).trim().split('\n').map(line => JSON.parse(line));
+  }
+  const interrupted = await send();
+  assert.equal(interrupted[0].delta, '示例');
+  assert.ok(interrupted[1].error);
+  assert.equal((await state()).messages.length, 0);
+  assert.equal((await state()).usage.used, 0);
+  complete = true;
+  assert.equal((await send()).at(-1).result.answer, '示例');
+  assert.equal((await state()).messages.length, 2);
+  assert.equal((await state()).usage.used, 1);
+});

@@ -38,7 +38,7 @@ export function installPanel() {
   return `<section class="card install-panel">
     <img src="/icon-180.png" alt="" width="42" height="42">
     <div><h2>${t('添加到主屏幕')}</h2>
-      <p>${t('从桌面独立打开循练。查看与保存记录需要联网。')}</p></div>
+      <p>${t('从桌面独立打开循练。可在个人设置中开启离线记录。')}</p></div>
     <button class="button ghost small" data-action="install">${installPrompt ? t('安装循练') : t('查看安装方法')}</button>
   </section>`;
 }

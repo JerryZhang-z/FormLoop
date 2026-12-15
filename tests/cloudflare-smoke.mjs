@@ -33,8 +33,10 @@ const upstream = createServer(async (req, res) => {
     return;
   }
   assert.match(input.messages[0].content, /假数据跑步/);
-  res.setHeader('Content-Type', 'application/json');
-  res.end(JSON.stringify({ choices: [{ message: { content: '模拟上游已读取当前用户的跑步记录。' } }] }));
+  assert.equal(input.stream, true);
+  res.setHeader('Content-Type', 'text/event-stream');
+  res.write('data: {"choices":[{"delta":{"content":"模拟回答"}}]}\n\n');
+  res.end('data: {"choices":[{"delta":{},"finish_reason":"stop"}]}\n\ndata: [DONE]\n\n');
 });
 let child, output = '';
 try {
@@ -78,6 +80,12 @@ try {
       method, headers: { Origin: origin, ...(body ? { 'Content-Type': 'application/json' } : {}), ...(cookie ? { Cookie: cookie } : {}) },
       body: body ? JSON.stringify(body) : undefined
     });
+    if (response.headers.get('content-type')?.includes('ndjson')) {
+      const events = (await response.text()).trim().split('\n').map(line => JSON.parse(line));
+      assert.equal(events[0].delta, '模拟回答');
+      assert.equal(events.at(-1).result.answer, '模拟回答');
+      return { status: response.status, data: events.at(-1).result };
+    }
     return { status: response.status, data: await response.json(), cookie: response.headers.get('Set-Cookie') };
   }
   assert.equal((await fetch(base + '/')).status, 200);
@@ -124,7 +132,7 @@ try {
   assert.deepEqual(marked.data.restDays, [rest]);
   assert.deepEqual((await api('/api/state', { cookie: other })).data.restDays, []);
   const id = await previewId(chatSnapshot(state, day), state.ownerId, config.vars.AI_PROVIDER_NAME);
-  const chat = () => api('/api/ai/chat', { method: 'POST', cookie, body: { question: '如何安排训练？', aiConsent: true, previewId: id } });
+  const chat = () => api('/api/ai/chat', { method: 'POST', cookie, body: { question: '如何安排训练？', stream: true, aiConsent: true, previewId: id } });
   const replies = await Promise.all([chat(), chat()]);
   assert.deepEqual(replies.map(r => r.status).sort(), [200, 429]);
   assert.equal(aiCalls, 1);

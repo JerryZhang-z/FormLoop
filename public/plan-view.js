@@ -1,5 +1,5 @@
 import { t, locale, language } from './i18n.js';
-import { choices, planSnapshot, preferences, weekDates } from './plan.js';
+import { timingMismatch, choices, planSnapshot, preferences, weekDates } from './plan.js';
 import { previewId } from './ai-context.js';
 
 const dayLabel = date => new Intl.DateTimeFormat(locale(), { weekday: 'short', timeZone: 'UTC' }).format(new Date(date));
@@ -66,6 +66,8 @@ function preview(snapshot, state, esc) {
     <h3>${t('近 7 天摘要')} · ${snapshot.days[0].date} – ${snapshot.days.at(-1).date}</h3>
     ${recent(snapshot.days)}
     <p>${t('仅发送所选偏好、训练日期和上述七天摘要。不发送备注、疼痛原文、身体测量或对话。')}</p>
+    ${snapshot.days.at(-1).painReported && snapshot.days.at(-1).fatigue >= 4 ?
+      `<p class="notice">${t('今天同时记录了高疲劳和疼痛描述。为了先核实情况，今天和明天选中的训练日将安排休息。')}</p>` : ''}
     <div class="form-error" role="alert"></div>
     ${reason ? `<div class="notice">${reason}</div>` :
       `<label class="report-consent"><input name="consent" type="checkbox" required>
@@ -73,6 +75,12 @@ function preview(snapshot, state, esc) {
     <div class="form-footer"><button type="button" class="button secondary" data-action="close-modal">${t('返回调整')}</button>
       ${reason ? '' : `<button class="button" type="submit">${t('生成草稿')}</button>`}</div>
   </form>`;
+}
+
+function timingNote(row) {
+  return timingMismatch(row)
+    ? '<p class="notice warning">' + t('分段时间或动作轮数与标注时长不一致，请核对休息和转换时间。') + '</p>'
+    : '';
 }
 
 function schedule(plan, slot, ui) {
@@ -88,7 +96,7 @@ function schedule(plan, slot, ui) {
       const row = plan.sessions.find(item => item.date === date);
       return `<div class="plan-session ${date === today() ? 'current' : ''}">
         <time>${dayLabel(date)}<br>${short(date)}</time>
-        <div><strong>${row ? esc(row.title) : t('休息日')}</strong>${row ? `<p>${esc(row.details)}</p>` : ''}</div>
+        <div><strong>${row ? esc(row.title) : t('休息日')}</strong>${row ? `<p>${esc(row.details)}</p>${timingNote(row)}` : ''}</div>
         ${row ? `<b>${minutes(row.minutes)}</b>` : ''}
       </div>`;
     }).join('')}
@@ -105,6 +113,7 @@ function editor(plan, replacing, ui) {
   return `<form id="plan-edit">
     <p class="notice">${t('每项可修改标题、分钟数和内容。0 分钟表示休息。每次最多')} ${minutes(plan.settings.minutes)}。</p>
     ${plan.sessions.map((row, i) => `<fieldset><legend>${row.date} · ${dayLabel(row.date)}</legend>
+      ${timingNote(row)}
       ${field('title' + i, t('训练主题'), 'text', row.title, 'required maxlength="60"')}
       ${field('minutes' + i, t('分钟'), 'number', row.minutes, 'required min="0" max="' + plan.settings.minutes + '"')}
       <label class="field">${t('训练内容')}<textarea name="details${i}" maxlength="400" rows="3" required>${esc(row.details)}</textarea></label>

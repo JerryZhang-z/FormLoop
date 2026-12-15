@@ -13,7 +13,7 @@
   }
   function restore() {
     const mode = read('mode');
-    root.dataset.mode = ['light', 'dark'].includes(mode) ? mode : 'system';
+    root.dataset.mode = ['system', 'light', 'dark'].includes(mode) ? mode : 'system';
     root.dataset.motion = read('motion') === 'reduced' ? 'reduced' : 'auto';
     update();
   }

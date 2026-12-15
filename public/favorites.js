@@ -64,7 +64,9 @@ export function saveOption() {
 export function fillTraining(form, favorite) {
   const {data, id} = favorite;
   for (const key of ['type', 'name', 'part', 'weight', 'duration', 'intensity']) {
-    form.elements.namedItem(key).value = data[key] ?? '';
+    const input = form.elements.namedItem(key);
+    input.value = data[key] ?? '';
+    if (input.tagName === 'SELECT') input.dispatchEvent(new Event('change'));
   }
   form.elements.saveFavorite.checked = false;
   for (const choice of form.querySelectorAll('[data-action="use-favorite"]')) {

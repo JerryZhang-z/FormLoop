@@ -1,3 +1,6 @@
+import * as outbox from './offline.js';
+import { readAnswer, formatAnswer } from './answer.js';
+import { enhancePickers } from './picker.js';
 import { enableLens } from './lens.js';
 import { createIsland } from './island.js';
 import { modalMotion } from './motion.js';
@@ -150,16 +153,23 @@ const planner = createPlanner(state, {
   api, today, icon, esc, field, selectField, render, toast, island, openModal, closeModal, modalFooter, loadState
 });
 let greetingDate = today();
-async function api(path, method = 'GET', data) {
+async function api(path, method = 'GET', data, onText) {
   const response = await fetch(path, {
     method,
     credentials: 'same-origin',
     headers: data === undefined ? {} : { 'Content-Type': 'application/json' },
     body: data === undefined ? undefined : JSON.stringify(data)
   }).catch(() => {
-    throw Error(t('连接中断，操作结果尚未确认。请联网后先核对记录。'));
+    throw Object.assign(Error(t('连接中断，操作结果尚未确认。请联网后先核对记录。')), { network: true });
   });
   const type = response.headers.get('content-type') || '';
+  if (onText && response.ok && type.includes('application/x-ndjson')) {
+    try { return await readAnswer(response, onText); }
+    catch (error) {
+      if (error instanceof TypeError) throw Error(t('回答传输中断，请先核对对话记录。'));
+      throw error;
+    }
+  }
   if (!type.includes('application/json'))
     throw Error(t('当前为静态页面预览，注册和保存需要启动本机服务器。'));
   const result = await response.json();
@@ -182,7 +192,52 @@ function toast(message, kind = 'success') {
 function notifyError(message) {
   island.show({ title: '操作未完成', detail: message, kind: 'error' }, 'error');
 }
+let offlineOwner = null, pendingCount = 0, syncing = false;
+const account = () => state.user?.id || offlineOwner;
+const enabled = () => !!account() && account() === outbox.deviceOwner();
+
+async function recount(owner) {
+  const count = await outbox.pending(owner);
+  if (owner === account()) pendingCount = count;
+}
+
+async function connectOutbox() {
+  const owner = state.user?.id;
+  if (!owner) return;
+  if (outbox.deviceOwner() !== owner) outbox.detach();
+  if (!window.indexedDB) return;
+  try {
+    await recount(owner);
+    if (pendingCount && account() === owner && !enabled()) await outbox.enable(owner);
+  } catch { /* Normal online use does not require device storage. */ }
+}
+
+async function synchronize(manual = false) {
+  if (syncing || !navigator.onLine || dialog.open) return;
+  if (offlineOwner) return location.reload();
+  if (!enabled()) return;
+  const owner = account();
+  syncing = true;
+  try {
+    const count = await outbox.sync(owner, item => api('/api/entries', 'POST', item));
+    if (owner !== account()) return;
+    if (count || pendingCount || manual) {
+      await recount(owner);
+      await loadState();
+      if (owner !== account()) return;
+      planner.remember($('#plan-setup'));
+      render();
+      toast(t('离线记录已同步。'));
+    }
+  } catch (e) {
+    if (owner === account()) notifyError(e.status ? e.message : t('尚未同步，请联网后重试。'));
+  } finally { syncing = false; }
+}
+
 function demoData() {
+  outbox.detach();
+  pendingCount = 0;
+  offlineOwner = null;
   planner.reset();
   island.clear();
   state.plans = { active: null, draft: null };
@@ -195,6 +250,7 @@ function demoData() {
     adminUsers: [],
     draft: '',
     pendingQuestion: '',
+    partial: '',
     busy: false,
     progressKey: null,
     progressMetric: null,
@@ -390,6 +446,19 @@ function navItem(page, name, symbol) {
   return `<button class="nav-item ${state.page === page ? 'active' : ''}" data-page="${page}" ${state.page === page ? 'aria-current="page"' : ''}>${icon(symbol)}<span class="nav-copy">${name}<small>${hints[page]}</small></span></button>`;
 }
 function render() {
+  if (offlineOwner) {
+    app.innerHTML = `<main id="main" class="content offline-space">
+      <header class="plan-line"><span class="brand-mark">${icon('pulse')}</span>
+        <div class="eyebrow">XUNLIAN · OFFLINE</div>
+        <button class="button secondary small" data-action="reconnect">${t('重新连接')}</button></header>
+      <section class="card section-card">
+        <div class="plan-line"><h1>${t('离线记录')}</h1><span class="tag">${t('本机待同步')} · ${pendingCount}</span></div>
+        <p>${t('仅可新增记录。联网后请使用原账户同步。')}</p>
+        ${recordChoices()}
+      </section>
+    </main>`;
+    return;
+  }
   const names = {
     overview: t('今日概览'),
     ai: t('AI 健身助手'),
@@ -404,13 +473,15 @@ function render() {
     admin: t('管理后台')
   };
   const name = state.user?.name || t('体验用户');
-  app.innerHTML = `<div class="layout"><aside class="sidebar" aria-label="${t('主导航')}"><div class="brand"><div class="brand-mark">${icon('pulse')}</div><div><div class="brand-title">${t('循练')}</div><div class="brand-tag">FIND YOUR RHYTHM</div></div></div><div class="nav-caption">${t('我的健康空间')}</div><nav class="nav">${navItem('overview', t('今日概览'), 'home')}${navItem('ai', t('AI 健身助手'), 'spark')}${navItem('plan', t('训练计划'), 'plan')}${navItem('records', t('每日记录'), 'book')}${navItem('calendar', t('训练日历'), 'calendar')}${navItem('progress', t('训练进步'), 'trophy')}${navItem('body', t('身体档案'), 'body')}${navItem('trends', t('数据趋势'), 'chart')}${navItem('goals', t('我的目标'), 'target')}</nav><div class="sidebar-bottom">${state.user?.role === 'admin' ? navItem('admin', t('管理后台'), 'shield') : ''}${navItem('settings', t('个人设置'), 'settings')}<div class="trial-card"><div class="eyebrow">${t('一点一滴，都是进步')}</div><p>${t('AI 试用额度')} <strong>${state.usage.remaining} / ${state.usage.limit}</strong></p><div class="trial-meter"><span style="width:${Math.max(0, Math.min(100, (state.usage.remaining / state.usage.limit) * 100))}%"></span></div><p style="margin-bottom:0">${t('每月重置 · 小范围免费试用')}</p></div><button class="profile-button" data-action="${state.user ? 'settings' : 'auth'}"><span class="avatar">${esc(name.slice(0, 1))}</span><div><div class="profile-name">${esc(name)}</div><div class="profile-sub">${state.demo ? t('登录，开启你的改变') : t('你的专属运动空间')}</div></div>${icon('chevron')}</button></div></aside><button class="nav-backdrop" data-action="menu" aria-label="${t('关闭导航')}"></button><div class="main-wrap"><header class="topbar"><div class="header-brand"><button class="icon-button mobile-toggle" data-action="menu" aria-label="${t('展开导航')}">${icon('menu')}</button><button class="header-home" data-page="overview" aria-label="${t('循练首页')}"><span class="brand-mark">${icon('pulse')}</span><span class="header-wordmark">${t('循练')}<small>FIND YOUR RHYTHM</small></span></button></div><div class="breadcrumb"><span class="breadcrumb-dot"></span><strong>${names[state.page]}</strong></div><div class="topbar-right"><span class="sync-label"><span class="status-dot"></span>${state.demo ? t('探索你的节奏') : t('记录已保存')}</span><span class="header-date">${icon('calendar')}<span data-live-date>${headerDate()}</span><span class="header-weekday">${new Intl.DateTimeFormat(locale(), { weekday: 'short', timeZone: 'Asia/Shanghai' }).format(new Date())}</span></span>${themeButton(icon)}<button class="icon-button notification-button" data-action="reminder" aria-label="${t('查看提醒')}">${icon('bell')}</button><button type="button" class="language-toggle" data-action="language"
+  app.innerHTML = `<div class="layout"><aside class="sidebar" aria-label="${t('主导航')}"><div class="brand"><div class="brand-mark">${icon('pulse')}</div><div><div class="brand-title">${t('循练')}</div><div class="brand-tag">FIND YOUR RHYTHM</div></div></div><div class="nav-caption">${t('我的健康空间')}</div><nav class="nav">${navItem('overview', t('今日概览'), 'home')}${navItem('ai', t('AI 健身助手'), 'spark')}${navItem('plan', t('训练计划'), 'plan')}${navItem('records', t('每日记录'), 'book')}${navItem('calendar', t('训练日历'), 'calendar')}${navItem('progress', t('训练进步'), 'trophy')}${navItem('body', t('身体档案'), 'body')}${navItem('trends', t('数据趋势'), 'chart')}${navItem('goals', t('我的目标'), 'target')}</nav><div class="sidebar-bottom">${state.user?.role === 'admin' ? navItem('admin', t('管理后台'), 'shield') : ''}${navItem('settings', t('个人设置'), 'settings')}<div class="trial-card"><div class="eyebrow">${t('一点一滴，都是进步')}</div><p>${t('AI 试用额度')} <strong>${state.usage.remaining} / ${state.usage.limit}</strong></p><div class="trial-meter"><span style="width:${Math.max(0, Math.min(100, (state.usage.remaining / state.usage.limit) * 100))}%"></span></div><p style="margin-bottom:0">${t('每月重置 · 小范围免费试用')}</p></div><button class="profile-button" data-action="${state.user ? 'settings' : 'auth'}"><span class="avatar">${esc(name.slice(0, 1))}</span><div><div class="profile-name">${esc(name)}</div><div class="profile-sub">${state.demo ? t('登录，开启你的改变') : t('你的专属运动空间')}</div></div>${icon('chevron')}</button></div></aside><button class="nav-backdrop" data-action="menu" aria-label="${t('关闭导航')}"></button><div class="main-wrap"><header class="topbar"><div class="header-brand"><button class="icon-button mobile-toggle" data-action="menu" aria-label="${t('展开导航')}">${icon('menu')}</button><button class="header-home" data-page="overview" aria-label="${t('循练首页')}"><span class="brand-mark">${icon('pulse')}</span><span class="header-wordmark">${t('循练')}<small>FIND YOUR RHYTHM</small></span></button></div><div class="breadcrumb"><span class="breadcrumb-dot"></span><strong>${names[state.page]}</strong></div><div class="topbar-right"><span class="sync-label"><span class="status-dot"></span>${state.demo ? t('探索你的节奏') : pendingCount ? t('本机待同步') + ' · ' + pendingCount : t('记录已保存')}</span><span class="header-date">${icon('calendar')}<span data-live-date>${headerDate()}</span><span class="header-weekday">${new Intl.DateTimeFormat(locale(), { weekday: 'short', timeZone: 'Asia/Shanghai' }).format(new Date())}</span></span>${themeButton(icon)}<button class="icon-button notification-button" data-action="reminder" aria-label="${t('查看提醒')}">${icon('bell')}</button><button type="button" class="language-toggle" data-action="language"
           lang="${language === 'zh' ? 'en' : 'zh-CN'}"
           aria-label="${language === 'zh' ? 'Switch to English' : '切换至中文'}">
           <svg class="icon" aria-hidden="true" viewBox="0 0 24 24">
             <circle cx="12" cy="12" r="9"/><ellipse cx="12" cy="12" rx="4" ry="9"/><path d="M3 12h18"/>
           </svg>${language === 'zh' ? 'EN' : '中'}
-        </button><button class="header-avatar" data-action="${state.user ? 'settings' : 'auth'}" aria-label="${state.user ? t('打开个人设置') : t('注册或登录')}">${esc(name.slice(0, 1))}</button></div></header><main class="content" id="main">${state.demo ? `<div class="demo-notice"><span>${iconInlineInfo()} ${t('示例数据 · 注册后开启个人空间')}</span><button class="text-button" data-action="auth">${t('注册 / 登录 →')}</button></div>` : ''}<div class="offline-notice" role="status">${t('当前离线，请联网后再保存。')}</div>${pageContent()}<footer class="footer"><span>${t('循练 · 让进步有迹可循')}</span><div class="footer-links"><button class="text-button" data-action="privacy">${t('隐私与数据')}</button><button class="text-button" data-action="about">${t('关于循练')}</button><span>DESIGNED FOR YOUR RHYTHM</span></div></footer></main></div>${mobileNav(state.page, icon)}</div>`;
+        </button><button class="header-avatar" data-action="${state.user ? 'settings' : 'auth'}" aria-label="${state.user ? t('打开个人设置') : t('注册或登录')}">${esc(name.slice(0, 1))}</button></div></header><main class="content" id="main">${state.demo ? `<div class="demo-notice"><span>${iconInlineInfo()} ${t('示例数据 · 注册后开启个人空间')}</span><button class="text-button" data-action="auth">${t('注册 / 登录 →')}</button></div>` : ''}<div class="offline-notice" role="status">${enabled() ? t('当前离线，新增记录会暂存在此设备。') : t('当前离线，请联网后再保存。')}</div>
+        ${pendingCount ? `<p class="notice">${t('本机待同步')} · ${pendingCount} <button class="text-button" data-action="sync-now">${t('立即同步')}</button></p>` : ''}${pageContent()}<footer class="footer"><span>${t('循练 · 让进步有迹可循')}</span><div class="footer-links"><button class="text-button" data-action="privacy">${t('隐私与数据')}</button><button class="text-button" data-action="about">${t('关于循练')}</button><span>DESIGNED FOR YOUR RHYTHM</span></div></footer></main></div>${mobileNav(state.page, icon)}</div>`;
+  enhancePickers(app, icon);
   syncAppearance();
   bindCalendar(app);
 }
@@ -722,7 +793,7 @@ function goalsPage() {
     )}</div><div class="notice">${t('营养目标由你填写，系统不会仅凭体重自动下达摄入要求。AI 提出的新计划需要你确认后，才会成为正式目标。')}</div><article class="card section-card"><h2>${t('目标调整历史')}</h2>${state.goalHistory.length ? `<div class="table-scroll"><table class="history-table"><thead><tr><th>${t('修改日期')}</th><th>${t('方向')}</th><th>${t('体重目标')}</th><th>${t('每周运动')}</th></tr></thead><tbody>${state.goalHistory.map((h) => `<tr><td>${esc(h.created_at.slice(0, 10))}</td><td>${esc(t(h.data.mode))}</td><td>${num(h.data.targetWeight)} kg</td><td>${countLabel(h.data.weeklyTraining, '次')}</td></tr>`).join('')}</tbody></table></div>` : `<p>${t('保存目标后，这里会记录每一次调整。')}</p>`}</article>`;
 }
 function settingsPage() {
-  return `${pageHead(t('个人设置'), t('你的空间，你的数据，也由你决定。'))}${appearancePanel(icon)}${installPanel()}<div class="page-grid"><article class="card section-card"><h2>${t('账户与数据')}</h2><p>${state.user ? esc(state.user.email) : t('当前为示例体验，尚未登录。')}</p><div class="settings-list"><div class="setting-row"><div><strong>${esc(state.user?.name || t('体验用户'))}</strong><p>${state.user ? t('账户已登录 · 数据保存在当前服务器') : t('注册后即可拥有独立记录')}</p></div><button class="button secondary small" data-action="${state.user ? 'logout' : 'auth'}">${state.user ? t('退出登录') : t('注册 / 登录')}</button></div><div class="setting-row"><div><strong>${t('导出我的数据')}</strong><p>${t('下载身体记录、日常记录、目标和 AI 对话。')}</p></div><button class="button secondary small" data-action="export">${icon('download')}${t('导出')}</button></div><div class="setting-row"><div><strong>${t('修改密码')}</strong><p>${t('修改后会退出其他已登录会话。')}</p></div><button class="button secondary small" data-action="password">${t('修改')}</button></div><div class="setting-row"><div><strong>${t('删除账户与撤回同意')}</strong><p>${t('永久删除账户、记录和 AI 对话，无法恢复。')}</p></div><button class="button secondary small" data-action="delete-account">${t('删除')}</button></div></div></article><article class="card section-card"><h2>${t('AI 与试用')}</h2><p>${t('当前为邀请试用阶段，暂不收费。')}</p><div class="setting-row"><div><strong>${t('本月剩余额度')}</strong><p>${t('按北京时间每月重置；失败请求不扣额度。')}</p></div><strong>${state.usage.remaining} / ${state.usage.limit}</strong></div><div class="setting-row"><div><strong>${t('AI 服务状态')}</strong><p>${state.config.aiConfigured ? t('已配置服务接口') : t('等待开发者在服务器配置 API 密钥')}</p></div><span class="tag">${state.config.aiConfigured ? t('已连接配置') : t('未配置')}</span></div><div class="notice">${state.demo ? t('示例数据不属于真实账户；注册后不会复制这些示例。') : t('记录保存在当前服务器。换设备访问同一网址并登录后，才能使用同一份数据；各自启动本地程序不会同步。')}</div><button class="button ghost" data-action="privacy">${t('查看隐私与健康数据处理说明')} ${icon('arrow')}</button></article></div>`;
+  return `${pageHead(t('个人设置'), t('你的空间，你的数据，也由你决定。'))}${appearancePanel(icon)}${outbox.offlinePanel(account(), pendingCount)}${installPanel()}<div class="page-grid"><article class="card section-card"><h2>${t('账户与数据')}</h2><p>${state.user ? esc(state.user.email) : t('当前为示例体验，尚未登录。')}</p><div class="settings-list"><div class="setting-row"><div><strong>${esc(state.user?.name || t('体验用户'))}</strong><p>${state.user ? t('账户已登录 · 数据保存在当前服务器') : t('注册后即可拥有独立记录')}</p></div><button class="button secondary small" data-action="${state.user ? 'logout' : 'auth'}">${state.user ? t('退出登录') : t('注册 / 登录')}</button></div><div class="setting-row"><div><strong>${t('导出我的数据')}</strong><p>${t('下载身体记录、日常记录、目标和 AI 对话。')}</p></div><button class="button secondary small" data-action="export">${icon('download')}${t('导出')}</button></div><div class="setting-row"><div><strong>${t('修改密码')}</strong><p>${t('修改后会退出其他已登录会话。')}</p></div><button class="button secondary small" data-action="password">${t('修改')}</button></div><div class="setting-row"><div><strong>${t('删除账户与撤回同意')}</strong><p>${t('永久删除账户、记录和 AI 对话，无法恢复。')}</p></div><button class="button secondary small" data-action="delete-account">${t('删除')}</button></div></div></article><article class="card section-card"><h2>${t('AI 与试用')}</h2><p>${t('当前为邀请试用阶段，暂不收费。')}</p><div class="setting-row"><div><strong>${t('本月剩余额度')}</strong><p>${t('按北京时间每月重置；失败请求不扣额度。')}</p></div><strong>${state.usage.remaining} / ${state.usage.limit}</strong></div><div class="setting-row"><div><strong>${t('AI 服务状态')}</strong><p>${state.config.aiConfigured ? t('已配置服务接口') : t('等待开发者在服务器配置 API 密钥')}</p></div><span class="tag">${state.config.aiConfigured ? t('已连接配置') : t('未配置')}</span></div><div class="notice">${state.demo ? t('示例数据不属于真实账户；注册后不会复制这些示例。') : t('记录保存在当前服务器。换设备访问同一网址并登录后，才能使用同一份数据；各自启动本地程序不会同步。')}</div><button class="button ghost" data-action="privacy">${t('查看隐私与健康数据处理说明')} ${icon('arrow')}</button></article></div>`;
 }
 function adminPage() {
   if (state.user?.role !== 'admin')
@@ -746,6 +817,7 @@ function openModal(title, html) {
   if (!switching) lastFocus = document.activeElement;
   dialog.innerHTML = `<div class="modal-head"><h2 id="dialog-title">${title}</h2><button class="icon-button" data-action="close-modal" aria-label="${t('关闭对话框')}">${icon('close')}</button></div><div class="modal-body">${html}</div>`;
   dialog.scrollTop = 0;
+  enhancePickers(dialog, icon);
   modal.enter();
   if (switching) dialog.querySelector('button')?.focus({ preventScroll: true });
 }
@@ -801,18 +873,21 @@ function openReset(useToken = false) {
   );
 }
 function calendarDate() { return state.calendarDate || today(); }
-function recordChooser() {
-  if (!requireLogin()) return;
-  openModal(
-    state.page === 'calendar' ? calendarDate() + ' · ' + t('选择记录类型') : t('今天，想记录些什么？'),
-    `<p class="modal-intro">${t('也可以选择过去的日期，补充之前的记录。')}</p>${favoriteChoices(state.favorites, esc)}<div class="record-choice-grid">${Object.entries(
+function recordChoices() {
+  return `<div class="record-choice-grid">${Object.entries(
       kindNames()
     )
       .map(
         ([key, label]) =>
           `<button class="record-choice" data-action="record-form" data-kind="${key}">${icon(kindIcons[key])}<strong>${label}</strong><small>${{ training: t('健身、跑步与篮球'), nutrition: t('饮食份量与补剂'), sleep: t('入睡、起床和质量'), recovery: t('疲劳、酸痛与感受'), body: t('身体测量与变化') }[key]}</small></button>`
       )
-      .join('')}</div>`
+      .join('')}</div>`;
+}
+function recordChooser() {
+  if (!requireLogin()) return;
+  openModal(
+    state.page === 'calendar' ? calendarDate() + ' · ' + t('选择记录类型') : t('今天，想记录些什么？'),
+    `<p class="modal-intro">${t('也可以选择过去的日期，补充之前的记录。')}</p>${favoriteChoices(state.favorites, esc)}${recordChoices()}`
   );
 }
 function toLocalInput(iso) {
@@ -1101,6 +1176,36 @@ document.addEventListener('click', async (event) => {
       fillTraining($('#record-form'), favorite);
       return;
     }
+    if (action === 'reconnect') return location.reload();
+    if (action === 'sync-now') {
+      if (!navigator.onLine) return toast(t('尚未同步，请联网后重试。'), 'warning');
+      return synchronize(true);
+    }
+    if (action === 'offline-toggle' && state.user) {
+      const owner = account();
+      if (enabled()) {
+        await recount(owner);
+        if (pendingCount) {
+          openModal(t('关闭离线记录'), `<p>${t('关闭将删除本机尚未同步的记录，已同步记录不受影响。')}</p>
+            <button class="button secondary" data-action="close-modal">${t('取消')}</button>
+            <button class="button danger" data-action="discard-pending">${t('删除待同步记录并关闭')}</button>`);
+          return;
+        }
+        await outbox.forget(owner);
+      } else {
+        if (!navigator.onLine || !window.indexedDB || !crypto.subtle || !crypto.randomUUID) return notifyError(t('请联网并允许本机存储后再开启。'));
+        await outbox.enable(owner);
+      }
+      render();
+      return;
+    }
+    if (action === 'discard-pending' && state.user) {
+      await outbox.forget(account());
+      pendingCount = 0;
+      closeModal();
+      render();
+      return;
+    }
     if (action === 'retry-load') {
       button.disabled = true;
       button.textContent = t('正在连接…');
@@ -1323,8 +1428,10 @@ document.addEventListener('submit', async (event) => {
         showLoadError();
         return;
       }
+      await connectOutbox();
       render();
       if (state.page === 'ai') scrollChat();
+      if (pendingCount && !dialog.open) synchronize();
       toast(
         form.dataset.mode === 'register'
           ? t('你的空间已创建，开始记录真实的自己吧。')
@@ -1341,19 +1448,36 @@ document.addEventListener('submit', async (event) => {
         data.start += ':00+08:00';
         data.end += ':00+08:00';
       }
-      const saved = await api('/api/entries' + (editEntry ? '/' + editEntry.id : ''), editEntry ? 'PUT' : 'POST', {
-        kind,
-        date,
-        saveFavorite,
-        data
-      });
+      const owner = account();
+      const item = { kind, date, saveFavorite, data };
+      const queueable = !editEntry && enabled();
+      if (Object.values(data).some(value => typeof value === 'string' && value.length && !value.trim()))
+        throw Error(t('请勿只填写空格。'));
+      if (queueable) Object.assign(item, { ownerId: owner, submissionId: crypto.randomUUID() });
+      if (offlineOwner && !queueable) throw Error(t('请先联网登录并开启离线记录。'));
+      if (kind === 'sleep' && (Date.parse(data.end) <= Date.parse(data.start) ||
+          Date.parse(data.end) > Date.now() || Date.parse(data.end) - Date.parse(data.start) > 86400000))
+        throw Error(t('请填写有效的入睡与起床日期时间，睡眠时长应在 0 至 24 小时之间。'));
+      let saved;
+      try {
+        if (queueable && (!navigator.onLine || offlineOwner)) throw { network: true };
+        saved = await api('/api/entries' + (editEntry ? '/' + editEntry.id : ''), editEntry ? 'PUT' : 'POST', item);
+      } catch (e) {
+        if (!queueable || !e.network || owner !== account()) throw e;
+        await outbox.enqueue(owner, item);
+        await recount(owner);
+        closeModal();
+        render();
+        toast(t('已暂存到本机，等待同步。'), 'info');
+        return;
+      }
+      closeModal();
       await loadState();
       if (state.page === 'calendar') state.calendarDate = date;
       if (state.page === 'progress' && kind === 'training') {
         state.progressKey = exerciseKey(data);
         state.progressMetric = Number(data.weight) > 0 ? 'weight' : 'duration';
       }
-      closeModal();
       render();
       const pr = !editEntry && kind === 'training' && newRecord(state.entries, saved.id, today());
       if (pr) {
@@ -1403,6 +1527,7 @@ document.addEventListener('submit', async (event) => {
     }
     if (form.id === 'delete-account-form') {
       await api('/api/account', 'DELETE', { ...data, language });
+      await outbox.forget(account()).catch(() => outbox.detach());
       state.user = null;
       state.page = 'overview';
       demoData();
@@ -1431,6 +1556,7 @@ document.addEventListener('submit', async (event) => {
         window.scrollTo({ top: 0, behavior: 'instant' });
       } else state.draft = '';
       state.pendingQuestion = question;
+      state.partial = '';
       render();
       scrollChat();
       const finish = island.start({ title: weekly ? '正在生成周报' : 'AI 正在回答', page: 'ai', link: '查看对话' });
@@ -1439,7 +1565,21 @@ document.addEventListener('submit', async (event) => {
           ? { report: 'weekly', snapshot }
           : { question, previewId: await previewId(snapshot, owner.id, state.config.aiProviderName) };
         if (state.user !== owner) return;
-        const result = await api('/api/ai/chat', 'POST', { ...payload, aiConsent: true, language });
+        let painting = false;
+        const result = await api('/api/ai/chat', 'POST', { ...payload, aiConsent: true, language, stream: true }, text => {
+          if (state.user !== owner) return;
+          state.partial = text;
+          if (painting) return;
+          painting = true;
+          requestAnimationFrame(() => {
+            painting = false;
+            const box = $('#chat-body'), bubble = $('#partial-answer');
+            if (!bubble || !box || state.user !== owner || !state.busy) return;
+            const following = box.scrollHeight - box.clientHeight - box.scrollTop < 65;
+            bubble.innerHTML = formatAnswer(state.partial);
+            if (following) scrollChat();
+          });
+        });
         if (state.user !== owner) return;
         state.usage = result.usage;
         finish({ kind: 'success', title: weekly ? '周报已生成' : 'AI 已回答', page: 'ai', link: '查看对话' });
@@ -1462,6 +1602,7 @@ document.addEventListener('submit', async (event) => {
       } finally {
         if (state.user === owner) {
           state.pendingQuestion = '';
+          state.partial = '';
           state.busy = false;
           if (state.page === 'ai' || (weekly && state.page === 'trends')) {
             render();
@@ -1492,6 +1633,7 @@ dialog.addEventListener('click', (e) => {
 dialog.addEventListener('close', () => {
   if (dialog.open) return;
   previewSnapshot = null;
+  if (pendingCount && !syncing) synchronize();
   if (lastFocus?.isConnected) lastFocus.focus({ preventScroll: true });
 });
 function showLoadError() {
@@ -1507,14 +1649,23 @@ async function start() {
   try {
     state.config = await api('/api/config');
     state.user = (await api('/api/me')).user;
-    if (state.user) await loadState();
-    else demoData();
-  } catch {
-    showLoadError();
+    if (state.user) {
+      await loadState();
+      await connectOutbox();
+    } else demoData();
+  } catch (e) {
+    if (e.network && outbox.deviceOwner()) {
+      offlineOwner = outbox.deviceOwner();
+      state.demo = false;
+      await recount(offlineOwner).catch(() => {});
+      render();
+    } else showLoadError();
     return;
   }
   render();
+  if (pendingCount) synchronize();
 }
+window.addEventListener('online', () => synchronize());
 function refreshDailyGreeting() {
   const date = today();
   if (date === greetingDate) return;
@@ -1536,6 +1687,9 @@ function refreshDailyGreeting() {
 }
 setInterval(refreshDailyGreeting, 30000);
 document.addEventListener('visibilitychange', () => {
-  if (!document.hidden) refreshDailyGreeting();
+  if (!document.hidden) {
+    refreshDailyGreeting();
+    if (pendingCount) synchronize();
+  }
 });
 start();

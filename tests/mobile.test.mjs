@@ -19,7 +19,7 @@ test('主屏幕应用清单、入口与 PNG 图标大小一致', async () => {
   }
 });
 
-test('离线提示只接管主页导航，不拦截接口、导出、跨域或写入操作', async () => {
+test('离线缓存仅覆盖公共资源，不接管接口、导出、跨域或写入操作', async () => {
   const handlers = {};
   const origin = 'https://example.test';
   const self = { location: { origin }, addEventListener(name, fn) { handlers[name] = fn; } };
@@ -28,7 +28,8 @@ test('离线提示只接管主页导航，不拦截接口、导出、跨域或�
     if (offline) throw Error('offline');
     return new Response('online');
   };
-  vm.runInNewContext(String(await asset('sw.js')), { self, URL, Response, fetch });
+  const caches = { open: async () => ({ match: async path => path === '/' ? new Response('shell') : null }) };
+  vm.runInNewContext(String(await asset('sw.js')), { self, URL, Response, fetch, caches });
   const visit = (path, method = 'GET', mode = 'navigate') => {
     let response;
     handlers.fetch({
@@ -44,7 +45,9 @@ test('离线提示只接管主页导航，不拦截接口、导出、跨域或�
   }
   assert.equal(visit('/', 'POST'), undefined);
   assert.equal(visit('/', 'GET', 'cors'), undefined);
-  const response = await visit('/');
+  assert.equal(await (await visit('/')).text(), 'shell');
+  assert.equal(visit('/?token=opaque'), undefined);
+  const response = await visit('/app.js', 'GET', 'cors');
   assert.equal(response.status, 503);
   assert.equal(response.headers.get('Cache-Control'), 'no-store');
   assert.match(await response.text(), /离线/);

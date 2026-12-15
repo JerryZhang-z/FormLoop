@@ -15,13 +15,27 @@ function sqliteAdapter(sql) {
   };
 }
 
-function apiResponse() {
+function apiResponse(ctx) {
   const headers = new Headers();
   return {
     setHeader(name, value) { headers.set(name, value); },
     writeHead(status, fields) {
       this.status = status;
       for (const [name, value] of Object.entries(fields)) headers.set(name, value);
+    },
+    stream(run) {
+      const encoder = new TextEncoder();
+      let cancelled = false;
+      const body = new ReadableStream({
+        start(controller) {
+          const done = run(line => {
+            if (!cancelled) controller.enqueue(encoder.encode(line));
+          }).finally(() => { if (!cancelled) controller.close(); });
+          ctx.waitUntil(done);
+        },
+        cancel() { cancelled = true; }
+      });
+      this.response = new Response(body, { headers });
     },
     end(payload) { this.response = new Response(payload, { status: this.status, headers }); }
   };
@@ -73,7 +87,7 @@ export class XunlianStore extends DurableObject {
   }
 
   async fetch(request) {
-    const res = apiResponse();
+    const res = apiResponse(this.ctx);
     setSecurityHeaders(res);
     const url = new URL(request.url);
     try {

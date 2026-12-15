@@ -1,0 +1,69 @@
+.field:has(> .picker) { min-width: 0; }
+.field > select[hidden] { display: none; }
+.picker, .choices {
+  font: 500 14px/1.45 system-ui, sans-serif;
+  text-align: start;
+  color: var(--ink);
+}
+.picker {
+  width: 100%;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 7px;
+  padding: 10px 13px;
+  min-height: 45px;
+  border: 1px solid var(--line);
+  border-radius: 15px;
+  background: var(--light), var(--glass-field, #ffffff94);
+  box-shadow: inset 0 1px var(--rim), 0 2px 5px var(--shade);
+}
+.picker span { overflow-wrap: anywhere; }
+.picker .icon { flex: none; width: 17px; height: 17px; color: var(--nav-sub); transition: rotate .2s; }
+.picker[aria-expanded=true] .icon { rotate: 180deg; color: var(--green); }
+.picker:is(:hover,:focus-visible,[aria-expanded=true]) {
+  outline: none;
+  border-color: var(--green);
+  box-shadow: 0 0 0 3px var(--green-soft), var(--bevel);
+}
+.choices {
+  position: fixed;
+  inset: auto;
+  margin: 0;
+  padding: 6px;
+  border: 1px solid var(--rim);
+  border-radius: 20px;
+  background: var(--light), var(--sheet);
+  box-shadow: var(--bevel), 0 5px 10px var(--shade), 0 16px 34px var(--lift);
+  -webkit-backdrop-filter: blur(24px) saturate(155%);
+  backdrop-filter: blur(24px) saturate(155%);
+  overflow: auto;
+  overscroll-behavior: contain;
+  scrollbar-width: thin;
+}
+.choices:popover-open { animation: choices-in .19s cubic-bezier(.18,.9,.36,1.18); }
+@keyframes choices-in { from { opacity: 0; transform: scale(.975); } }
+.choices [role=option] {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  border-radius: 14px;
+  cursor: pointer;
+  padding: 10px 12px;
+  min-height: 44px;
+  gap: 6px;
+}
+.choices [role=option] + [role=option] { margin-top: 3px; }
+.choices .icon { visibility: hidden; width: 19px; height: 19px; flex: none; stroke-width: 2.4; }
+.choices [aria-selected=true] {
+  color: var(--green-dark);
+  font-weight: 650;
+  background: linear-gradient(110deg,var(--green-soft),var(--line));
+  box-shadow: inset 0 1px var(--rim);
+}
+.choices [aria-selected=true] .icon { visibility: visible; }
+.choices [role=option]:hover, .choices .pointed:not([aria-selected=true]) { background-color: var(--line); }
+.choices .pointed:not([aria-selected=true]) { outline: 1px solid var(--green); outline-offset: -1px; }
+@media (prefers-reduced-transparency: reduce) {
+  .choices { background: var(--bg); backdrop-filter: none; -webkit-backdrop-filter: none; }
+}

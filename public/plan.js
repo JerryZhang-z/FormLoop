@@ -42,3 +42,15 @@ export function planSnapshot(entries, settings, today) {
   }
   return { settings, days };
 }
+
+// Report only explicit arithmetic. Free-form prose may omit setup time or transitions.
+export function timingMismatch({ details, minutes }) {
+  const parts = details.match(/热身\s*(\d+)\s*分钟.*?主训练\s*(\d+)\s*分钟.*?放松\s*(\d+)\s*分钟/s);
+  if (!parts) return false;
+  if (parts.slice(1).reduce((sum, n) => sum + Number(n), 0) !== minutes) return true;
+  const interval = details.match(/主训练\s*\d+\s*分钟[：:]([^，。；\n]+)[，,](?:各做|共做|共)(\d+)轮[，,]每(?:个)?动作(\d+)秒[、，,]休息(\d+)秒/);
+  if (!interval) return false;
+  const [, moves, rounds, work, rest] = interval;
+  const count = moves.split('、').length;
+  return count > 1 && count * Number(rounds) * (Number(work) + Number(rest)) !== Number(parts[2]) * 60;
+}

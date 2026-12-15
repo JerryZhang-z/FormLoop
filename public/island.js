@@ -151,7 +151,7 @@ export function createIsland(root, icon, dialog) {
   }).observe(dialog, { attributes: true, attributeFilter: ['open'] });
   window.addEventListener('resize', layout);
   window.addEventListener('offline', () => queue.show({
-    kind: 'warning', title: '网络已断开', detail: '当前离线，请联网后再保存。'
+    kind: 'warning', title: '网络已断开', detail: '离线时仅支持已开启离线记录的设备新增记录。'
   }));
   window.addEventListener('online', () => queue.show({ kind: 'success', title: '网络已恢复' }));
   return { ...queue, refresh };
